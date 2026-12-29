@@ -3,9 +3,9 @@ package tech.jarno.shepherdsdelight;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
@@ -13,7 +13,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.food.FoodConstants;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
@@ -28,6 +27,7 @@ import tech.jarno.shepherdsdelight.block.WeatherRackBlock;
 import tech.jarno.shepherdsdelight.block.WeatherRackBlockEntity;
 import tech.jarno.shepherdsdelight.block.WeatherRackItem;
 import tech.jarno.shepherdsdelight.food.FoodBonus;
+import tech.jarno.shepherdsdelight.food.QuickBiteItem;
 import tech.jarno.shepherdsdelight.food.SkyFoodItem;
 import tech.jarno.shepherdsdelight.platform.Platform;
 import tech.jarno.shepherdsdelight.recipe.WeatheringRecipe;
@@ -36,16 +36,11 @@ import tech.jarno.shepherdsdelight.recipe.WeatheringRecipe;
 public final class ModContent {
     private static final List<Entry<?>> ENTRIES = new ArrayList<>();
 
-    /** Seconds. A normal food takes 1.6. */
-    private static final float QUICK_BITE = 0.5F;
-    private static final float QUICK = 0.8F;
-    private static final float NORMAL = 1.6F;
-
     // Blocks
     public static final Entry<WeatherRackBlock> WEATHER_RACK = add(Registries.BLOCK, "weather_rack",
-            () -> new WeatherRackBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.LECTERN).strength(1.5F).noOcclusion()));
+            () -> new WeatherRackBlock(BlockBehaviour.Properties.copy(Blocks.LECTERN).strength(1.5F).noOcclusion()));
     public static final Entry<FourSkiesPieBlock> FOUR_SKIES_PIE = add(Registries.BLOCK, "four_skies_pie",
-            () -> new FourSkiesPieBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CAKE)));
+            () -> new FourSkiesPieBlock(BlockBehaviour.Properties.copy(Blocks.CAKE)));
 
     public static final Entry<BlockEntityType<WeatherRackBlockEntity>> WEATHER_RACK_ENTITY = add(Registries.BLOCK_ENTITY_TYPE, "weather_rack",
             () -> Platform.INSTANCE.blockEntityType(WeatherRackBlockEntity::new, WEATHER_RACK.get()));
@@ -54,27 +49,27 @@ public final class ModContent {
     public static final Entry<Item> WEATHER_RACK_ITEM = item("weather_rack", () -> new WeatherRackItem(WEATHER_RACK.get(), new Item.Properties()));
 
     // Sun: light food that's gone in a bite.
-    public static final Entry<Item> SUN_DRIED_TOMATOES = item("sun_dried_tomatoes", () -> new Item(food(3, 0.6F, QUICK_BITE, false)));
-    public static final Entry<Item> JERKY = item("jerky", () -> new Item(food(5, 0.8F, QUICK_BITE, false)));
+    public static final Entry<Item> SUN_DRIED_TOMATOES = item("sun_dried_tomatoes", () -> new QuickBiteItem(food(3, 0.6F, food -> food)));
+    public static final Entry<Item> JERKY = item("jerky", () -> new QuickBiteItem(food(5, 0.8F, FoodProperties.Builder::meat)));
 
     // Rain: puts out the fire on whoever eats it.
     public static final Entry<Item> RAINDROP_CAKE = item("raindrop_cake",
-            () -> new SkyFoodItem(food(3, 0.4F, QUICK, true), FoodBonus.DOUSE_FIRE));
+            () -> new SkyFoodItem(food(3, 0.4F, food -> food.fast().alwaysEat()), FoodBonus.DOUSE_FIRE));
 
     // Snow: a short Fire Resistance.
     public static final Entry<Item> BERRY_SNOW_CONE = item("berry_snow_cone",
-            () -> new SkyFoodItem(food(4, 0.4F, NORMAL, true), FoodBonus.effect(MobEffects.FIRE_RESISTANCE, 20 * 20, 0)));
+            () -> new SkyFoodItem(food(4, 0.4F, FoodProperties.Builder::alwaysEat), FoodBonus.effect(MobEffects.FIRE_RESISTANCE, 20 * 20, 0)));
 
     // Lightning: a filling meal with a jolt of Speed II.
     public static final Entry<Item> THUNDER_STEAK = item("thunder_steak",
-            () -> new SkyFoodItem(food(10, 0.9F, NORMAL, true), FoodBonus.effect(MobEffects.MOVEMENT_SPEED, 20 * 20, 1)));
+            () -> new SkyFoodItem(food(10, 0.9F, food -> food.meat().alwaysEat()), FoodBonus.effect(MobEffects.MOVEMENT_SPEED, 20 * 20, 1)));
     public static final Entry<Item> ZAPPED_POTATO = item("zapped_potato",
-            () -> new SkyFoodItem(food(7, 0.7F, NORMAL, true), FoodBonus.effect(MobEffects.MOVEMENT_SPEED, 10 * 20, 1)));
+            () -> new SkyFoodItem(food(7, 0.7F, FoodProperties.Builder::alwaysEat), FoodBonus.effect(MobEffects.MOVEMENT_SPEED, 10 * 20, 1)));
 
     // All four together.
     public static final Entry<Item> FOUR_SKIES_PIE_ITEM = item("four_skies_pie", () -> new BlockItem(FOUR_SKIES_PIE.get(), new Item.Properties()));
     public static final Entry<Item> FOUR_SKIES_PIE_SLICE = item("four_skies_pie_slice", () -> new SkyFoodItem(
-            food(FourSkiesPieBlock.SLICE_NUTRITION, FourSkiesPieBlock.SLICE_SATURATION, NORMAL, false), FoodBonus.NOURISHMENT));
+            food(FourSkiesPieBlock.SLICE_NUTRITION, FourSkiesPieBlock.SLICE_SATURATION, food -> food), FoodBonus.NOURISHMENT));
 
     // Recipes
     public static final Entry<RecipeType<WeatheringRecipe>> WEATHERING = add(Registries.RECIPE_TYPE, "weathering", () -> new RecipeType<>() {
@@ -116,10 +111,8 @@ public final class ModContent {
         return ENTRIES.stream().filter(entry -> entry.registry.equals(Registries.ITEM)).map(entry -> (Item) entry.get());
     }
 
-    private static Item.Properties food(int nutrition, float saturation, float seconds, boolean alwaysEdible) {
-        // The builder only knows the normal and one quick eating time.
-        return new Item.Properties().food(new FoodProperties(nutrition, FoodConstants.saturationByModifier(nutrition, saturation), alwaysEdible, seconds,
-                Optional.empty(), List.of()));
+    private static Item.Properties food(int nutrition, float saturation, UnaryOperator<FoodProperties.Builder> options) {
+        return new Item.Properties().food(options.apply(new FoodProperties.Builder().nutrition(nutrition).saturationMod(saturation)).build());
     }
 
     private static Entry<Item> item(String name, Supplier<Item> factory) {

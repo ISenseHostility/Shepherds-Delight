@@ -1,11 +1,11 @@
 plugins {
     id 'multiloader-common'
-    id 'net.neoforged.moddev'
+    id 'net.neoforged.moddev.legacyforge'
 }
 
 // Vanilla-only (no loader) Minecraft with official Mojang mappings for the shared code
-neoForge {
-    neoFormVersion = neo_form_version
+legacyForge {
+    mcpVersion = minecraft_version
 }
 
 sourceSets {

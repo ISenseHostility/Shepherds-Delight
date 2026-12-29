@@ -1,0 +1,11 @@
+{
+  "type": "shepherdsdelight:weathering",
+  "weather": "sun",
+  "ingredient": {
+    "tag": "shepherdsdelight:tomatoes"
+  },
+  "result": {
+    "item": "shepherdsdelight:sun_dried_tomatoes"
+  },
+  "time": 2400
+}

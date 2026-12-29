@@ -1,11 +1,7 @@
 package tech.jarno.shepherdsdelight;
 
-import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.util.ByIdMap;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.Level;
@@ -21,9 +17,6 @@ public enum Weather implements StringRepresentable {
     LIGHTNING("lightning");
 
     public static final StringRepresentable.EnumCodec<Weather> CODEC = StringRepresentable.fromEnum(Weather::values);
-    public static final StreamCodec<ByteBuf, Weather> STREAM_CODEC = ByteBufCodecs.idMapper(
-            ByIdMap.continuous(Weather::ordinal, values(), ByIdMap.OutOfBoundsStrategy.ZERO), Weather::ordinal);
-
     private final String name;
 
     Weather(String name) {

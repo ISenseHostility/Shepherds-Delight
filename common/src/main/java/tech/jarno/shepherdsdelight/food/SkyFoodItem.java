@@ -26,7 +26,7 @@ public class SkyFoodItem extends Item {
     }
 
     @Override
-    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(this.bonus.describe(context.tickRate()));
+    public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
+        tooltip.add(this.bonus.describe());
     }
 }

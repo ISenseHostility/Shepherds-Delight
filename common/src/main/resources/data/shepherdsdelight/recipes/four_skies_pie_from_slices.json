@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "four_skies_pie",
+  "pattern": [
+    "##",
+    "##"
+  ],
+  "key": {
+    "#": {
+      "item": "shepherdsdelight:four_skies_pie_slice"
+    }
+  },
+  "result": {
+    "item": "shepherdsdelight:four_skies_pie"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "four_skies_pie",
+  "ingredients": [
+    {
+      "tag": "shepherdsdelight:sun_foods"
+    },
+    {
+      "tag": "shepherdsdelight:rain_foods"
+    },
+    {
+      "tag": "shepherdsdelight:snow_foods"
+    },
+    {
+      "tag": "shepherdsdelight:lightning_foods"
+    },
+    {
+      "tag": "shepherdsdelight:pie_crusts"
+    }
+  ],
+  "result": {
+    "item": "shepherdsdelight:four_skies_pie"
+  }
+}

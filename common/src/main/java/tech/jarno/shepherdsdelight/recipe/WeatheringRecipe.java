@@ -1,22 +1,21 @@
 package tech.jarno.shepherdsdelight.recipe;
 
-import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import java.util.Optional;
 import java.util.stream.Stream;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.util.ExtraCodecs;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.GsonHelper;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.Level;
 import tech.jarno.shepherdsdelight.ModContent;
 import tech.jarno.shepherdsdelight.Weather;
@@ -26,38 +25,21 @@ import tech.jarno.shepherdsdelight.Weather;
  *
  * @param time how many ticks of that weather it takes. Ignored for lightning, which is instant.
  */
-public record WeatheringRecipe(Weather weather, Ingredient ingredient, ItemStack result, int time) implements Recipe<WeatheringRecipe.Input> {
+public record WeatheringRecipe(ResourceLocation id, Weather weather, Ingredient ingredient, ItemStack result, int time) implements Recipe<WeatheringRecipe.Input> {
     public static final int DEFAULT_TIME = 1200;
 
-    public static final MapCodec<WeatheringRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-            Weather.CODEC.fieldOf("weather").forGetter(WeatheringRecipe::weather),
-            Ingredient.CODEC.fieldOf("ingredient").forGetter(WeatheringRecipe::ingredient),
-            ItemStack.STRICT_CODEC.fieldOf("result").forGetter(WeatheringRecipe::result),
-            ExtraCodecs.POSITIVE_INT.optionalFieldOf("time", DEFAULT_TIME).forGetter(WeatheringRecipe::time)
-    ).apply(instance, WeatheringRecipe::new));
+    public static class Input extends SimpleContainer {
+        private final Weather weather;
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, WeatheringRecipe> STREAM_CODEC = StreamCodec.composite(
-            Weather.STREAM_CODEC, WeatheringRecipe::weather,
-            Ingredient.CONTENTS_STREAM_CODEC, WeatheringRecipe::ingredient,
-            ItemStack.STREAM_CODEC, WeatheringRecipe::result,
-            ByteBufCodecs.VAR_INT, WeatheringRecipe::time,
-            WeatheringRecipe::new);
-
-    public record Input(ItemStack stack, Weather weather) implements RecipeInput {
-        @Override
-        public ItemStack getItem(int slot) {
-            return this.stack;
-        }
-
-        @Override
-        public int size() {
-            return 1;
+        public Input(ItemStack stack, Weather weather) {
+            super(stack);
+            this.weather = weather;
         }
     }
 
     public static Optional<WeatheringRecipe> find(Level level, ItemStack stack, Weather weather) {
         return stack.isEmpty() ? Optional.empty()
-                : level.getRecipeManager().getRecipeFor(ModContent.WEATHERING.get(), new Input(stack, weather), level).map(RecipeHolder::value);
+                : level.getRecipeManager().getRecipeFor(ModContent.WEATHERING.get(), new Input(stack, weather), level);
     }
 
     /** Whether any weather does something to this item. */
@@ -66,17 +48,22 @@ public record WeatheringRecipe(Weather weather, Ingredient ingredient, ItemStack
     }
 
     public static Stream<WeatheringRecipe> all(Level level) {
-        return level.getRecipeManager().getAllRecipesFor(ModContent.WEATHERING.get()).stream().map(RecipeHolder::value);
+        return level.getRecipeManager().getAllRecipesFor(ModContent.WEATHERING.get()).stream();
     }
 
     @Override
     public boolean matches(Input input, Level level) {
-        return input.weather() == this.weather && this.ingredient.test(input.stack());
+        return input.weather == this.weather && this.ingredient.test(input.getItem(0));
     }
 
     @Override
-    public ItemStack assemble(Input input, HolderLookup.Provider registries) {
+    public ItemStack assemble(Input input, RegistryAccess registries) {
         return this.result.copy();
+    }
+
+    @Override
+    public ResourceLocation getId() {
+        return this.id;
     }
 
     @Override
@@ -85,7 +72,7 @@ public record WeatheringRecipe(Weather weather, Ingredient ingredient, ItemStack
     }
 
     @Override
-    public ItemStack getResultItem(HolderLookup.Provider registries) {
+    public ItemStack getResultItem(RegistryAccess registries) {
         return this.result;
     }
 
@@ -111,13 +98,32 @@ public record WeatheringRecipe(Weather weather, Ingredient ingredient, ItemStack
 
     public static class Serializer implements RecipeSerializer<WeatheringRecipe> {
         @Override
-        public MapCodec<WeatheringRecipe> codec() {
-            return CODEC;
+        public WeatheringRecipe fromJson(ResourceLocation id, JsonObject json) {
+            String name = GsonHelper.getAsString(json, "weather");
+            Weather weather = Weather.byName(name);
+            if (weather == null) {
+                throw new JsonParseException("Unknown weather " + name + ", expected sun, rain, snow or lightning");
+            }
+            Ingredient ingredient = Ingredient.fromJson(json.get("ingredient"), false);
+            ItemStack result = ShapedRecipe.itemStackFromJson(GsonHelper.getAsJsonObject(json, "result"));
+            int time = GsonHelper.getAsInt(json, "time", DEFAULT_TIME);
+            if (time <= 0) {
+                throw new JsonParseException("time must be more than 0, got " + time);
+            }
+            return new WeatheringRecipe(id, weather, ingredient, result, time);
         }
 
         @Override
-        public StreamCodec<RegistryFriendlyByteBuf, WeatheringRecipe> streamCodec() {
-            return STREAM_CODEC;
+        public WeatheringRecipe fromNetwork(ResourceLocation id, FriendlyByteBuf buffer) {
+            return new WeatheringRecipe(id, buffer.readEnum(Weather.class), Ingredient.fromNetwork(buffer), buffer.readItem(), buffer.readVarInt());
+        }
+
+        @Override
+        public void toNetwork(FriendlyByteBuf buffer, WeatheringRecipe recipe) {
+            buffer.writeEnum(recipe.weather);
+            recipe.ingredient.toNetwork(buffer);
+            buffer.writeItem(recipe.result);
+            buffer.writeVarInt(recipe.time);
         }
     }
 }

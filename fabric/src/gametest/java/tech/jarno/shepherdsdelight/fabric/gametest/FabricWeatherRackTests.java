@@ -11,6 +11,6 @@ public final class FabricWeatherRackTests {
     @GameTestGenerator
     public Collection<TestFunction> tests() {
         return WeatherRackTests.TESTS.stream().map(test -> new TestFunction(test.sky().batch(), "shepherdsdelight." + test.name(),
-                WeatherRackTests.STRUCTURE, Rotation.NONE, test.maxTicks(), 0L, true, false, 1, 1, true, test.function())).toList();
+                WeatherRackTests.STRUCTURE, Rotation.NONE, test.maxTicks(), 0L, true, test.function())).toList();
     }
 }

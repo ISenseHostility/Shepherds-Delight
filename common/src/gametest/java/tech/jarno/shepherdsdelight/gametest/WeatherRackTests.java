@@ -1,32 +1,28 @@
 package tech.jarno.shepherdsdelight.gametest;
 
 import io.netty.buffer.Unpooled;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.commands.FillBiomeCommand;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
@@ -183,7 +179,7 @@ public final class WeatherRackTests {
         WeatherRackBlockEntity far = rack(helper, new BlockPos(7, 1, 1), Biomes.PLAINS, Items.BEEF);
         WeatherRackBlockEntity roofed = rack(helper, covered, Biomes.PLAINS, Items.BEEF);
         helper.setBlock(covered.above(2), Blocks.STONE);
-        helper.setBlock(rod, BuiltInRegistries.BLOCK.get(ResourceLocation.withDefaultNamespace("lightning_rod")));
+        helper.setBlock(rod, BuiltInRegistries.BLOCK.get(new ResourceLocation("lightning_rod")));
 
         Vec3 strike = Vec3.atBottomCenterOf(helper.absolutePos(rod.above()));
         run(helper, String.format(Locale.ROOT, "summon lightning_bolt %.1f %.1f %.1f", strike.x, strike.y, strike.z));
@@ -201,24 +197,24 @@ public final class WeatherRackTests {
 
     private static void rightClickingPlacesAndCollects(GameTestHelper helper) {
         WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.PLAINS);
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Player player = helper.makeMockSurvivalPlayer();
 
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BEEF, 6));
         for (int i = 0; i < WeatherRackBlockEntity.SLOTS; i++) {
             helper.useBlock(CENTER, player);
         }
         assertSlots(helper, rack, Items.BEEF, Items.BEEF, Items.BEEF, Items.BEEF);
-        helper.assertValueEqual(player.getMainHandItem().getCount(), 2, "beef left in hand");
+        assertEqual(helper, player.getMainHandItem().getCount(), 2, "beef left in hand");
 
         // Nothing is finished, so one more click takes one piece back.
         helper.useBlock(CENTER, player);
-        helper.assertValueEqual(player.getInventory().countItem(Items.BEEF), 3, "beef after taking one back");
+        assertEqual(helper, player.getInventory().countItem(Items.BEEF), 3, "beef after taking one back");
 
         rack.onLightningStrike(helper.getLevel());
         rack.place(new ItemStack(Items.KELP));
         player.getInventory().clearContent();
         helper.useBlock(CENTER, player);
-        helper.assertValueEqual(player.getInventory().countItem(ModContent.THUNDER_STEAK.get()), 3, "finished steaks collected");
+        assertEqual(helper, player.getInventory().countItem(ModContent.THUNDER_STEAK.get()), 3, "finished steaks collected");
         // The unfinished kelp stays put.
         assertSlots(helper, rack, Items.AIR, Items.AIR, Items.AIR, Items.KELP);
         helper.succeed();
@@ -229,7 +225,7 @@ public final class WeatherRackTests {
         helper.assertFalse(rack.canPlace(new ItemStack(Items.DIAMOND)), "Diamonds don't belong on the rack");
         helper.assertFalse(rack.canPlace(new ItemStack(ModContent.JERKY.get())), "Jerky is already done");
 
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Player player = helper.makeMockSurvivalPlayer();
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND));
         helper.useBlock(CENTER, player);
         helper.assertTrue(rack.isEmpty() && player.getMainHandItem().is(Items.DIAMOND), "The diamond should stay in the hand");
@@ -254,26 +250,25 @@ public final class WeatherRackTests {
     private static void progressSurvivesSaving(GameTestHelper helper) {
         WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.PLAINS, Items.KELP);
         helper.runAtTickTime(800, () -> {
-            var registries = helper.getLevel().registryAccess();
-            CompoundTag saved = rack.saveWithFullMetadata(registries);
-            BlockEntity loaded = BlockEntity.loadStatic(helper.absolutePos(CENTER), helper.getBlockState(CENTER), saved, registries);
-            helper.assertValueEqual(loaded.saveWithFullMetadata(registries), saved, "saved data");
+            CompoundTag saved = rack.saveWithFullMetadata();
+            BlockEntity loaded = BlockEntity.loadStatic(helper.absolutePos(CENTER), helper.getBlockState(CENTER), saved);
+            assertEqual(helper, loaded.saveWithFullMetadata(), saved, "saved data");
             helper.getLevel().setBlockEntity(loaded);
         });
         // Restarting from zero would need 2000 ticks.
         helper.runAtTickTime(1400, () -> {
-            assertSlots(helper, helper.getBlockEntity(CENTER), Items.DRIED_KELP);
+            assertSlots(helper, (WeatherRackBlockEntity) helper.getBlockEntity(CENTER), Items.DRIED_KELP);
             helper.succeed();
         });
     }
 
     private static void recipesSurviveTheTripToClients(GameTestHelper helper) {
         List<WeatheringRecipe> recipes = WeatheringRecipe.all(helper.getLevel()).toList();
-        helper.assertValueEqual(recipes.size(), 7, "number of weathering recipes");
+        assertEqual(helper, recipes.size(), 7, "number of weathering recipes");
         for (WeatheringRecipe recipe : recipes) {
-            RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
-            WeatheringRecipe.STREAM_CODEC.encode(buffer, recipe);
-            WeatheringRecipe copy = WeatheringRecipe.STREAM_CODEC.decode(buffer);
+            FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+            ModContent.WEATHERING_SERIALIZER.get().toNetwork(buffer, recipe);
+            WeatheringRecipe copy = ModContent.WEATHERING_SERIALIZER.get().fromNetwork(recipe.id(), buffer);
             helper.assertTrue(copy.weather() == recipe.weather() && copy.time() == recipe.time() && ItemStack.matches(copy.result(), recipe.result())
                     && sameItems(copy, recipe), recipe + " changed in transit");
         }
@@ -294,16 +289,16 @@ public final class WeatherRackTests {
         helper.assertTrue(eat(helper, ModContent.ZAPPED_POTATO.get()).hasEffect(MobEffects.MOVEMENT_SPEED), "Zapped potato should give speed");
         helper.assertTrue(eat(helper, ModContent.FOUR_SKIES_PIE_SLICE.get()).hasEffect(pieEffect()), "Pie should give its effect");
 
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        helper.assertValueEqual(new ItemStack(ModContent.SUN_DRIED_TOMATOES.get()).getUseDuration(player), 10, "ticks to eat sun-dried tomatoes");
-        helper.assertValueEqual(new ItemStack(ModContent.THUNDER_STEAK.get()).getUseDuration(player), 32, "ticks to eat a steak");
+        Player player = helper.makeMockSurvivalPlayer();
+        assertEqual(helper, new ItemStack(ModContent.SUN_DRIED_TOMATOES.get()).getUseDuration(), 10, "ticks to eat sun-dried tomatoes");
+        assertEqual(helper, new ItemStack(ModContent.THUNDER_STEAK.get()).getUseDuration(), 32, "ticks to eat a steak");
         helper.succeed();
     }
 
     private static Player eat(GameTestHelper helper, Item food) {
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Player player = helper.makeMockSurvivalPlayer();
         player.getFoodData().setFoodLevel(5);
-        player.igniteForSeconds(10);
+        player.setSecondsOnFire(10);
         ItemStack stack = new ItemStack(food);
         stack.finishUsingItem(helper.getLevel(), player);
         helper.assertTrue(stack.isEmpty(), food + " should be used up");
@@ -311,20 +306,20 @@ public final class WeatherRackTests {
         return player;
     }
 
-    private static Holder<MobEffect> pieEffect() {
-        return hasFarmersDelight() ? BuiltInRegistries.MOB_EFFECT.getHolder(farmersDelight("nourishment")).orElseThrow() : MobEffects.ABSORPTION;
+    private static MobEffect pieEffect() {
+        return hasFarmersDelight() ? BuiltInRegistries.MOB_EFFECT.getOptional(farmersDelight("nourishment")).orElseThrow() : MobEffects.ABSORPTION;
     }
 
     private static void thePieCanBeEatenAndCut(GameTestHelper helper) {
         helper.setBlock(CENTER, ModContent.FOUR_SKIES_PIE.get());
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        Player player = helper.makeMockSurvivalPlayer();
         helper.useBlock(CENTER, player);
         helper.assertBlockProperty(CENTER, FourSkiesPieBlock.BITES, 0); // Not hungry yet.
 
         player.getFoodData().setFoodLevel(5);
         helper.useBlock(CENTER, player);
         helper.assertBlockProperty(CENTER, FourSkiesPieBlock.BITES, 1);
-        helper.assertValueEqual(player.getFoodData().getFoodLevel(), 5 + FourSkiesPieBlock.SLICE_NUTRITION, "hunger after one bite");
+        assertEqual(helper, player.getFoodData().getFoodLevel(), 5 + FourSkiesPieBlock.SLICE_NUTRITION, "hunger after one bite");
         helper.assertTrue(player.hasEffect(pieEffect()), "A bite should give the pie's effect");
 
         int slices = 3;
@@ -390,26 +385,49 @@ public final class WeatherRackTests {
     }
 
     private static ItemStack craft(GameTestHelper helper, int width, int height, ItemLike... grid) {
-        CraftingInput input = CraftingInput.of(width, height, Arrays.stream(grid).map(item -> item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item)).toList());
+        TransientCraftingContainer input = new TransientCraftingContainer(NO_MENU, width, height);
+        for (int i = 0; i < grid.length; i++) {
+            input.setItem(i, new ItemStack(grid[i]));
+        }
         return helper.getLevel().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
-                .map(recipe -> recipe.value().assemble(input, helper.getLevel().registryAccess()))
+                .map(recipe -> recipe.assemble(input, helper.getLevel().registryAccess()))
                 .orElse(ItemStack.EMPTY);
     }
 
     // --- Helpers ---
 
+    /** A crafting grid tells its menu about every change. This one doesn't care. */
+    private static final AbstractContainerMenu NO_MENU = new AbstractContainerMenu(null, -1) {
+        @Override
+        public ItemStack quickMoveStack(Player player, int slot) {
+            return ItemStack.EMPTY;
+        }
+
+        @Override
+        public void slotsChanged(Container container) {
+        }
+
+        @Override
+        public boolean stillValid(Player player) {
+            return true;
+        }
+    };
+
+    private static void assertEqual(GameTestHelper helper, Object actual, Object expected, String what) {
+        helper.assertTrue(actual.equals(expected), "Expected " + what + " to be " + expected + " but was " + actual);
+    }
+
     private static ResourceLocation farmersDelight(String name) {
-        return ResourceLocation.fromNamespaceAndPath(ShepherdsDelight.FARMERS_DELIGHT, name);
+        return new ResourceLocation(ShepherdsDelight.FARMERS_DELIGHT, name);
     }
 
     private static WeatherRackBlockEntity rack(GameTestHelper helper, BlockPos pos, ResourceKey<Biome> biome, Item... food) {
-        ServerLevel level = helper.getLevel();
-        BlockPos center = helper.absolutePos(pos);
-        FillBiomeCommand.fill(level, center.offset(-8, -4, -8), center.offset(8, 8, 8),
-                level.registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(biome));
+        BlockPos from = helper.absolutePos(pos).offset(-8, -4, -8);
+        BlockPos to = helper.absolutePos(pos).offset(8, 8, 8);
+        run(helper, "fillbiome " + from.toShortString().replace(",", "") + " " + to.toShortString().replace(",", "") + " " + biome.location());
         Block rackBlock = ModContent.WEATHER_RACK.get();
         helper.setBlock(pos, rackBlock);
-        WeatherRackBlockEntity rack = helper.getBlockEntity(pos);
+        WeatherRackBlockEntity rack = (WeatherRackBlockEntity) helper.getBlockEntity(pos);
         for (Item item : food) {
             helper.assertTrue(rack.canPlace(new ItemStack(item)), item + " should fit on the rack");
             rack.place(new ItemStack(item));

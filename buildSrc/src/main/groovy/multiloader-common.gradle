@@ -82,27 +82,23 @@ jar {
 
 processResources {
     var expandProps = [
-            'version'                              : version,
-            'minecraft_version'                    : minecraft_version,
-            'minecraft_version_range'              : minecraft_version_range,
-            'pack_format'                          : pack_format,
-            'data_pack_format'                     : data_pack_format,
-            'fabric_loader_version_range'          : fabric_loader_version_range,
-            'mod_name'                             : mod_name,
-            'mod_author'                           : mod_author,
-            'mod_id'                               : mod_id,
-            'license'                              : license,
-            'description'                          : project.description,
-            'forge_loader_version_range'           : forge_loader_version_range,
-            'forge_version_range'                  : forge_version_range,
-            'neoforge_loader_version_range'        : neoforge_loader_version_range,
-            'neoforge_version_range'               : neoforge_version_range,
-            'farmersdelight_neoforge_version_range': farmersdelight_neoforge_version_range,
-            'credits'                              : credits,
-            'java_version'                         : java_version
+            'version'                     : version,
+            'minecraft_version'           : minecraft_version,
+            'minecraft_version_range'     : minecraft_version_range,
+            'pack_format'                 : pack_format,
+            'fabric_loader_version_range' : fabric_loader_version_range,
+            'mod_name'                    : mod_name,
+            'mod_author'                  : mod_author,
+            'mod_id'                      : mod_id,
+            'license'                     : license,
+            'description'                 : project.description,
+            'forge_loader_version_range'  : forge_loader_version_range,
+            'forge_version_range'         : forge_version_range,
+            'credits'                     : credits,
+            'java_version'                : java_version
     ]
 
-    filesMatching(['pack.mcmeta', 'fabric.mod.json', 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml', '*.mixins.json']) {
+    filesMatching(['pack.mcmeta', 'fabric.mod.json', 'META-INF/mods.toml', '*.mixins.json']) {
         expand expandProps
     }
     inputs.properties(expandProps)

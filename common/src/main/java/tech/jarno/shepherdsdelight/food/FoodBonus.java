@@ -2,7 +2,6 @@ package tech.jarno.shepherdsdelight.food;
 
 import java.util.function.Supplier;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -22,22 +21,22 @@ public interface FoodBonus {
         }
 
         @Override
-        public Component describe(float tickRate) {
+        public Component describe() {
             return Component.translatable("tooltip.shepherdsdelight.fire_dousing").withStyle(ChatFormatting.BLUE);
         }
     };
 
     /** Farmer's Delight's Nourishment for five minutes, or a Golden Apple's Absorption without that mod. */
-    FoodBonus NOURISHMENT = effect(() -> BuiltInRegistries.MOB_EFFECT.getHolder(ResourceLocation.fromNamespaceAndPath(ShepherdsDelight.FARMERS_DELIGHT, "nourishment"))
+    FoodBonus NOURISHMENT = effect(() -> BuiltInRegistries.MOB_EFFECT.getOptional(new ResourceLocation(ShepherdsDelight.FARMERS_DELIGHT, "nourishment"))
             .map(nourishment -> new MobEffectInstance(nourishment, 6000))
             .orElseGet(() -> new MobEffectInstance(MobEffects.ABSORPTION, 2400)));
 
     /** Only called on the server. */
     void apply(LivingEntity eater);
 
-    Component describe(float tickRate);
+    Component describe();
 
-    static FoodBonus effect(Holder<MobEffect> effect, int duration, int amplifier) {
+    static FoodBonus effect(MobEffect effect, int duration, int amplifier) {
         return effect(() -> new MobEffectInstance(effect, duration, amplifier));
     }
 
@@ -49,14 +48,14 @@ public interface FoodBonus {
             }
 
             @Override
-            public Component describe(float tickRate) {
+            public Component describe() {
                 MobEffectInstance instance = effect.get();
                 Component name = Component.translatable(instance.getDescriptionId());
                 if (instance.getAmplifier() > 0) {
                     name = Component.translatable("potion.withAmplifier", name, Component.translatable("potion.potency." + instance.getAmplifier()));
                 }
-                return Component.translatable("potion.withDuration", name, MobEffectUtil.formatDuration(instance, 1.0F, tickRate))
-                        .withStyle(instance.getEffect().value().getCategory().getTooltipFormatting());
+                return Component.translatable("potion.withDuration", name, MobEffectUtil.formatDuration(instance, 1.0F))
+                        .withStyle(instance.getEffect().getCategory().getTooltipFormatting());
             }
         };
     }

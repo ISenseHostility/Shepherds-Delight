@@ -1,50 +1,51 @@
 plugins {
     id 'multiloader-loader'
-    id 'net.minecraftforge.gradle' version '[7.0.42,8)'
+    id 'net.neoforged.moddev.legacyforge'
 }
 
-minecraft {
-    mappings channel: 'official', version: minecraft_version
+legacyForge {
+    version = "${minecraft_version}-${forge_version}"
 
     runs {
-        register('client') {
-            workingDir.convention layout.projectDirectory.dir('runs/client')
+        client {
+            client()
+            gameDirectory = file('runs/client')
         }
-        register('server') {
-            workingDir.convention layout.projectDirectory.dir('runs/server')
-            args '--nogui'
+        server {
+            server()
+            gameDirectory = file('runs/server')
+            programArgument('--nogui')
         }
         // Runs the game tests in common/src/gametest, then stops the server.
-        register('gameTestServer') {
-            workingDir = layout.projectDirectory.dir('runs/gametest')
+        gameTestServer {
+            type = 'gameTestServer'
+            sourceSet = sourceSets.gametest
+            gameDirectory = file('runs/gametest')
+            systemProperty('forge.enabledGameTestNamespaces', mod_id)
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.gametest
         }
     }
 }
 
-repositories {
-    maven minecraft.mavenizer
-    maven fg.forgeMaven
-    maven fg.minecraftLibsMaven
-}
-
-// ForgeGradle makes one run task per source set that has Minecraft on its classpath. Extending main's configurations gives
-// the gametest source set its own runGametestGameTestServer, and runGameTestServer hands over to it, like on the other loaders.
-configurations {
-    gametestImplementation.extendsFrom implementation
-    gametestRuntimeOnly.extendsFrom runtimeOnly
-}
+// Forge 1.20.1 runs the game tests in the world from server.properties, a normal world by default, where they end up
+// underground. Start each run in a fresh flat world instead, like the vanilla game test server.
 tasks.matching { it.name == 'runGameTestServer' }.configureEach {
-    dependsOn 'runGametestGameTestServer'
-    enabled = false
+    def runDir = file('runs/gametest')
+    doFirst {
+        project.delete(new File(runDir, 'world'))
+        runDir.mkdirs()
+        new File(runDir, 'server.properties').text = 'level-type=minecraft\\:flat\n'
+    }
 }
 
 dependencies {
-    implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
-}
-
-// ForgeGradle needs classes and resources in the same folder for dev runs
-sourceSets.each {
-    def dir = layout.buildDirectory.dir("sourcesSets/$it.name")
-    it.output.resourcesDir = dir
-    it.java.destinationDirectory = dir
+    modRuntimeOnly "maven.modrinth:farmers-delight:${farmersdelight_forge_version}"
+    modRuntimeOnly "mezz.jei:jei-${minecraft_version}-forge:${jei_version}"
+    modRuntimeOnly "net.mezzdev.config:mezz_config-${minecraft_version}-forge:${mezz_config_version}"
 }

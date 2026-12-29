@@ -15,8 +15,8 @@ import tech.jarno.shepherdsdelight.forge.client.ForgeShepherdsDelightClient;
 
 @Mod(ShepherdsDelight.MOD_ID)
 public final class ForgeShepherdsDelight {
-    public ForgeShepherdsDelight(FMLJavaModLoadingContext context) {
-        IEventBus modBus = context.getModEventBus();
+    public ForgeShepherdsDelight() {
+        IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
         modBus.addListener((RegisterEvent event) -> ModContent.register(event.getRegistryKey(), (id, value) -> register(event, id, value)));
         if (FMLEnvironment.dist == Dist.CLIENT) {
             ForgeShepherdsDelightClient.init(modBus);

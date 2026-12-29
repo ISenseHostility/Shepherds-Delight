@@ -1,6 +1,5 @@
 package tech.jarno.shepherdsdelight.block;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -9,7 +8,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
@@ -31,8 +29,6 @@ import tech.jarno.shepherdsdelight.ModContent;
 import tech.jarno.shepherdsdelight.Weather;
 
 public class WeatherRackBlock extends BaseEntityBlock {
-    public static final MapCodec<WeatherRackBlock> CODEC = simpleCodec(WeatherRackBlock::new);
-
     private static final VoxelShape SHAPE = Shapes.or(
             Block.box(0, 8, 0, 16, 10, 16),
             Block.box(1, 0, 1, 3, 8, 3),
@@ -44,34 +40,34 @@ public class WeatherRackBlock extends BaseEntityBlock {
         super(properties);
     }
 
-    /** Places the held food, if any weather does something to it. */
+    /** Places the held food, if any weather does something to it. Otherwise takes food back. */
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (!(level.getBlockEntity(pos) instanceof WeatherRackBlockEntity rack) || !rack.canPlace(stack)) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-        }
-        if (!level.isClientSide) {
-            rack.place(stack.consumeAndReturn(1, player));
-            level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 0.8F, 0.9F);
-        }
-        return ItemInteractionResult.sidedSuccess(level.isClientSide);
-    }
-
-    /** Otherwise takes food back. */
-    @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!(level.getBlockEntity(pos) instanceof WeatherRackBlockEntity rack) || rack.isEmpty()) {
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!(level.getBlockEntity(pos) instanceof WeatherRackBlockEntity rack)) {
             return InteractionResult.PASS;
         }
-        if (!level.isClientSide) {
-            rack.collect().forEach(player.getInventory()::placeItemBackInInventory);
-            level.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.4F, 1.4F);
+
+        ItemStack stack = player.getItemInHand(hand);
+        if (rack.canPlace(stack)) {
+            if (!level.isClientSide) {
+                rack.place(player.getAbilities().instabuild ? stack.copyWithCount(1) : stack.split(1));
+                level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 0.8F, 0.9F);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+
+        if (hand == InteractionHand.MAIN_HAND && !rack.isEmpty()) {
+            if (!level.isClientSide) {
+                rack.collect().forEach(player.getInventory()::placeItemBackInInventory);
+                level.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.4F, 1.4F);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+        return InteractionResult.PASS;
     }
 
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof WeatherRackBlockEntity rack) {
             rack.dropContents();
         }
@@ -115,24 +111,19 @@ public class WeatherRackBlock extends BaseEntityBlock {
         return new WeatherRackBlockEntity(pos, state);
     }
 
-    @Override
-    protected MapCodec<WeatherRackBlock> codec() {
-        return CODEC;
-    }
-
     /** Block entities are invisible by default. */
     @Override
-    protected RenderShape getRenderShape(BlockState state) {
+    public RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
     }
 
     @Override
-    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;
     }
 
     @Override
-    protected boolean isPathfindable(BlockState state, PathComputationType type) {
+    public boolean isPathfindable(BlockState state, BlockGetter level, BlockPos pos, PathComputationType type) {
         return false;
     }
 }

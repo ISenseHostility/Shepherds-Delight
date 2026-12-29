@@ -3,6 +3,21 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap'
 }
 
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = 'https://mvn.devos.one/releases' } }
+        filter { includeGroupAndSubgroups('io.github.fabricators_of_create') }
+    }
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.jamieswhiteshirt.com/libs-release' } }
+        filter { includeGroup('com.jamieswhiteshirt') }
+    }
+    exclusiveContent {
+        forRepository { maven { url = 'https://jitpack.io' } }
+        filter { includeGroup('com.github.Chocohead') }
+    }
+}
+
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     mappings loom.officialMojangMappings()
@@ -10,6 +25,11 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
     modLocalRuntime("maven.modrinth:farmers-delight-refabricated:${farmersdelight_fabric_version}") {
         transitive = false
+    }
+    // Farmer's Delight Refabricated has these libraries inside its jar, but Loom doesn't load nested jars in dev runs.
+    modLocalRuntime "com.github.Chocohead:Fabric-ASM:v2.3"
+    ['base', 'config', 'lazy_registration', 'loot', 'networking', 'recipe_book_categories'].each {
+        modLocalRuntime "io.github.fabricators_of_create.Porting-Lib:$it:${porting_lib_version}"
     }
     modLocalRuntime "mezz.jei:jei-${minecraft_version}-fabric:${jei_version}"
 }

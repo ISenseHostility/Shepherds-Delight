@@ -4,8 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -34,7 +32,7 @@ import tech.jarno.shepherdsdelight.Weather;
 import tech.jarno.shepherdsdelight.recipe.WeatheringRecipe;
 
 /** Holds up to four pieces of food and turns them into something else when the right weather hits them. */
-public class WeatherRackBlockEntity extends BlockEntity implements Clearable, GameEventListener.Provider<WeatherRackBlockEntity.LightningListener> {
+public class WeatherRackBlockEntity extends BlockEntity implements Clearable, GameEventListener.Holder<WeatherRackBlockEntity.LightningListener> {
     public static final int SLOTS = 4;
     /** Lightning this close cooks the food on the rack. */
     public static final int LIGHTNING_RADIUS = 4;
@@ -113,8 +111,8 @@ public class WeatherRackBlockEntity extends BlockEntity implements Clearable, Ga
         }
 
         @Override
-        public boolean handleGameEvent(ServerLevel level, Holder<GameEvent> event, GameEvent.Context context, Vec3 at) {
-            return event.is(GameEvent.LIGHTNING_STRIKE.key()) && onLightningStrike(level);
+        public boolean handleGameEvent(ServerLevel level, GameEvent event, GameEvent.Context context, Vec3 at) {
+            return event == GameEvent.LIGHTNING_STRIKE && onLightningStrike(level);
         }
     }
 
@@ -247,8 +245,8 @@ public class WeatherRackBlockEntity extends BlockEntity implements Clearable, Ga
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
+    public CompoundTag getUpdateTag() {
+        return saveWithoutMetadata();
     }
 
     @Override
@@ -257,8 +255,8 @@ public class WeatherRackBlockEntity extends BlockEntity implements Clearable, Ga
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
         ListTag list = new ListTag();
         for (int i = 0; i < SLOTS; i++) {
             Slot slot = this.slots[i];
@@ -267,7 +265,7 @@ public class WeatherRackBlockEntity extends BlockEntity implements Clearable, Ga
             }
             CompoundTag saved = new CompoundTag();
             saved.putByte("Slot", (byte) i);
-            saved.put("Item", slot.stack.save(registries));
+            saved.put("Item", slot.stack.save(new CompoundTag()));
             if (slot.weather != null) {
                 saved.putString("Weather", slot.weather.getSerializedName());
                 saved.putInt("Progress", slot.progress);
@@ -279,8 +277,8 @@ public class WeatherRackBlockEntity extends BlockEntity implements Clearable, Ga
     }
 
     @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    public void load(CompoundTag tag) {
+        super.load(tag);
         clearSlots();
         ListTag list = tag.getList("Slots", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
@@ -290,7 +288,7 @@ public class WeatherRackBlockEntity extends BlockEntity implements Clearable, Ga
                 continue;
             }
             Slot slot = this.slots[index];
-            slot.stack = ItemStack.parseOptional(registries, saved.getCompound("Item"));
+            slot.stack = ItemStack.of(saved.getCompound("Item"));
             slot.weather = Weather.byName(saved.getString("Weather"));
             slot.progress = saved.getInt("Progress");
             slot.finished = saved.getBoolean("Finished");

@@ -89,7 +89,7 @@ class WeatheringCategory implements IRecipeCategory<WeatheringRecipe> {
         if (recipe.weather() == Weather.LIGHTNING) {
             tooltip.add(Component.translatable("jei.shepherdsdelight.lightning", WeatherRackBlockEntity.LIGHTNING_RADIUS));
         } else {
-            tooltip.add(Component.translatable("jei.shepherdsdelight.time", StringUtil.formatTickDuration(recipe.time(), 20.0F)));
+            tooltip.add(Component.translatable("jei.shepherdsdelight.time", StringUtil.formatTickDuration(recipe.time())));
         }
     }
 }
