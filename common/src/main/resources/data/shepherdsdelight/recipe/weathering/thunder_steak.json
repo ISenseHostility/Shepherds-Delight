@@ -1,0 +1,8 @@
+{
+  "type": "shepherdsdelight:weathering",
+  "weather": "lightning",
+  "ingredient": "minecraft:beef",
+  "result": {
+    "id": "shepherdsdelight:thunder_steak"
+  }
+}

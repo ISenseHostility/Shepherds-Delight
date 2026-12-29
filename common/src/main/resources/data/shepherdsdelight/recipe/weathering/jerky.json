@@ -1,0 +1,13 @@
+{
+  "type": "shepherdsdelight:weathering",
+  "weather": "sun",
+  "ingredient": [
+    "minecraft:beef",
+    "minecraft:mutton",
+    "minecraft:porkchop"
+  ],
+  "result": {
+    "id": "shepherdsdelight:jerky"
+  },
+  "time": 2400
+}

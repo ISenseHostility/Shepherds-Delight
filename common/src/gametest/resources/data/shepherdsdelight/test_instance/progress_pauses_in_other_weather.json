@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "shepherdsdelight:changing",
+  "function": "shepherdsdelight:progress_pauses_in_other_weather",
+  "structure": "shepherdsdelight:empty",
+  "max_ticks": 4000,
+  "required": true,
+  "sky_access": true
+}

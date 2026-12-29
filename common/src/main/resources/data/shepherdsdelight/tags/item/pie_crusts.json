@@ -1,0 +1,9 @@
+{
+  "values": [
+    "minecraft:bread",
+    {
+      "id": "farmersdelight:pie_crust",
+      "required": false
+    }
+  ]
+}

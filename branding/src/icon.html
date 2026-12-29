@@ -1,0 +1,63 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Shepherd's Delight: icon</title>
+<link rel="stylesheet" href="lib/base.css">
+<script src="lib/pixel.js"></script>
+<script src="lib/scene.js"></script>
+</head>
+<body>
+<div id="art"></div>
+<script>
+  // The cloud sheep over a Weather Rack, going through all four kinds of weather. 48×48; ?scale= sets the size.
+  const { C, canvas, px, draw, frame, textures, param, animate, order } = PX;
+  const { landscape, paint, cloudSheep, rack, sun, rain, snow, bolt, sparkle } = SCENE;
+  const W = 48, H = 48, SCALE = +param('scale', 11), still = param('still');
+
+  // [weather, food]; every change of weather takes FADE frames.
+  const PARTS = [['sun', 'item/sun_dried_tomatoes'], ['rain', 'item/raindrop_cake'], ['snow', 'item/berry_snow_cone'], ['storm', 'item/thunder_steak']];
+  const FADE = 4, LEN = 20, FRAMES = PARTS.length * LEN;
+
+  textures(PARTS.map(([, food]) => food)).then((tex) => {
+    const art = canvas(W, H), c = art.getContext('2d');
+    const ground = () => 41;
+    const maps = PARTS.map(([kind]) => landscape(kind, W, H, { horizon: 40, ground, seed: 3 }));
+    const flash = landscape('storm', W, H, { horizon: 40, ground, seed: 3, bright: 1.9 });
+    const out = document.createElement('canvas');
+    out.width = W * SCALE; out.height = H * SCALE;
+    document.getElementById('art').appendChild(out);
+    const big = out.getContext('2d');
+    // The middle of the rack: the icon only has room for one piece of food.
+    const full = rack(), cut = { w: 34, h: full.h, data: full.data.map((r) => [...r.slice(0, 17), ...r.slice(full.w - 17)]) };
+
+    animate(still ? 1 : FRAMES, 110, (frameNo) => {
+      const i = still ? +still : frameNo;
+      const at = Math.floor(i / LEN), k = i % LEN, next = (at + 1) % PARTS.length;
+      const mix = Math.max(0, (k - (LEN - FADE) + 1) / (FADE + 1)), kind = PARTS[at][0];
+      const lit = kind === 'storm' && (k === 5 || k === 7);
+      paint(c, lit ? flash : maps[at], mix ? maps[next] : null, mix);
+      if (kind === 'sun' || (mix && PARTS[next][0] === 'sun')) sun(c, 31, 26, 10, i, (x, y) => y < 40 && (kind !== 'sun' ? order(x, y) < mix : order(x, y) >= mix));
+
+      draw(c, cut, 7, 31);
+      const dish = tex[PARTS[at][1]], bob = Math.floor(i / 6) % 2;
+      draw(c, dish, 16, 20);
+      if (kind === 'rain') rain(c, k, 4, 44, 23, (x) => (x > 8 && x < 39 ? 33 : 43), { span: 24, density: 0.5, amount: 1 - mix });
+      if (kind === 'snow') snow(c, k * 1.6, 3, 45, 23, (x) => (x > 8 && x < 39 ? 34 : 43), { span: 24, density: 0.6, amount: 1 - mix });
+      const eyes = kind === 'sun' ? (k % 16 > 12 ? 'shut' : 'open') : kind === 'storm' ? 'angry' : k === 9 ? 'shut' : 'open';
+      const cloud = cloudSheep(kind, { eyes, step: Math.floor(i / 5) });
+      const next1 = mix ? cloudSheep(PARTS[next][0], { eyes, step: Math.floor(i / 5) }) : null;
+      cloud.data.forEach((row, y) => row.forEach((col, x) => { const v = next1 && order(x, y) < mix ? next1.data[y][x] : col; if (v) px(c, 5 + x, 1 + bob + y, v); }));
+      if (kind === 'storm') {
+        if (k >= 4 && k < 8) bolt(c, 26, 23, 24, 32, k);
+        sparkle(c, 24, 28, k - 8, C.boltDark);
+      }
+      frame(c, W, H, 5, C.ink, null);
+      big.imageSmoothingEnabled = false;
+      big.clearRect(0, 0, out.width, out.height);
+      big.drawImage(art, 0, 0, out.width, out.height);
+    });
+  }).catch((e) => console.error(e.message));
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "type": "shepherdsdelight:weathering",
+  "weather": "snow",
+  "ingredient": [
+    "minecraft:sweet_berries",
+    "minecraft:glow_berries"
+  ],
+  "result": {
+    "id": "shepherdsdelight:berry_snow_cone"
+  },
+  "time": 1200
+}

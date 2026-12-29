@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "shepherdsdelight:desert_rain",
+  "function": "shepherdsdelight:deserts_stay_sunny_when_it_rains_elsewhere",
+  "structure": "shepherdsdelight:empty",
+  "max_ticks": 1600,
+  "required": true,
+  "sky_access": true
+}

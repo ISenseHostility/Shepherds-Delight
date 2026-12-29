@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "shepherdsdelight:lightning",
+  "function": "shepherdsdelight:right_clicking_places_and_collects",
+  "structure": "shepherdsdelight:empty",
+  "max_ticks": 100,
+  "required": true,
+  "sky_access": true
+}

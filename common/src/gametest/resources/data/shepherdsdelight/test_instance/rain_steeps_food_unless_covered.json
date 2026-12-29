@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "shepherdsdelight:rain",
+  "function": "shepherdsdelight:rain_steeps_food_unless_covered",
+  "structure": "shepherdsdelight:empty",
+  "max_ticks": 1600,
+  "required": true,
+  "sky_access": true
+}

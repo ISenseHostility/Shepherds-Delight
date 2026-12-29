@@ -1,0 +1,9 @@
+{
+  "type": "shepherdsdelight:weathering",
+  "weather": "rain",
+  "ingredient": "minecraft:dried_kelp",
+  "result": {
+    "id": "shepherdsdelight:raindrop_cake"
+  },
+  "time": 1200
+}

@@ -1,0 +1,9 @@
+{
+  "type": "shepherdsdelight:weathering",
+  "weather": "sun",
+  "ingredient": "minecraft:kelp",
+  "result": {
+    "id": "minecraft:dried_kelp"
+  },
+  "time": 1200
+}

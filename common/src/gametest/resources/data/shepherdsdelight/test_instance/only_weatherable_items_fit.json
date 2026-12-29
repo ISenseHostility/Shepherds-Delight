@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "shepherdsdelight:lightning",
+  "function": "shepherdsdelight:only_weatherable_items_fit",
+  "structure": "shepherdsdelight:empty",
+  "max_ticks": 100,
+  "required": true,
+  "sky_access": true
+}

@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "shepherdsdelight:recipes_survive_the_trip_to_clients",
+  "structure": "shepherdsdelight:empty",
+  "max_ticks": 100,
+  "required": true,
+  "sky_access": true
+}

@@ -1,0 +1,52 @@
+plugins {
+    id 'multiloader-loader'
+    id 'net.minecraftforge.gradle' version '[7.0.42,8)'
+}
+
+minecraft {
+    mappings channel: 'official', version: minecraft_version
+
+    runs {
+        register('client') {
+            workingDir.convention layout.projectDirectory.dir('runs/client')
+        }
+        register('server') {
+            workingDir.convention layout.projectDirectory.dir('runs/server')
+            args '--nogui'
+        }
+        // Runs the game tests in common/src/gametest, then stops the server.
+        register('gameTestServer') {
+            workingDir = layout.projectDirectory.dir('runs/gametest')
+        }
+    }
+}
+
+repositories {
+    maven minecraft.mavenizer
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+}
+
+// ForgeGradle makes one run task per source set that has Minecraft on its classpath. Extending main's configurations gives
+// the gametest source set its own runGametestGameTestServer, and runGameTestServer hands over to it, like on the other loaders.
+configurations {
+    gametestImplementation.extendsFrom implementation
+    gametestRuntimeOnly.extendsFrom runtimeOnly
+}
+tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+    dependsOn 'runGametestGameTestServer'
+    enabled = false
+}
+
+dependencies {
+    implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
+    // Checks the event listeners at compile time (Forge EventBus 7)
+    annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.0'
+}
+
+// ForgeGradle needs classes and resources in the same folder for dev runs
+sourceSets.each {
+    def dir = layout.buildDirectory.dir("sourcesSets/$it.name")
+    it.output.resourcesDir = dir
+    it.java.destinationDirectory = dir
+}

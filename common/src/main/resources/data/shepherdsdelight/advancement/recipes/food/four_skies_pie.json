@@ -1,0 +1,58 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_sun_foods": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#shepherdsdelight:sun_foods"
+          }
+        ]
+      }
+    },
+    "has_rain_foods": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#shepherdsdelight:rain_foods"
+          }
+        ]
+      }
+    },
+    "has_snow_foods": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#shepherdsdelight:snow_foods"
+          }
+        ]
+      }
+    },
+    "has_lightning_foods": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#shepherdsdelight:lightning_foods"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_sun_foods",
+      "has_rain_foods",
+      "has_snow_foods",
+      "has_lightning_foods"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "shepherdsdelight:four_skies_pie"
+    ]
+  }
+}

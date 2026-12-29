@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "shepherdsdelight:night",
+  "function": "shepherdsdelight:nothing_dries_at_night",
+  "structure": "shepherdsdelight:empty",
+  "max_ticks": 1600,
+  "required": true,
+  "sky_access": true
+}

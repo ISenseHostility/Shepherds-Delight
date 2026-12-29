@@ -1,0 +1,25 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_four_skies_pie_slice": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "shepherdsdelight:four_skies_pie_slice"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_four_skies_pie_slice"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "shepherdsdelight:four_skies_pie_from_slices"
+    ]
+  }
+}

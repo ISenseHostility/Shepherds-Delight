@@ -1,0 +1,428 @@
+package tech.jarno.shepherdsdelight.gametest;
+
+import io.netty.buffer.Unpooled;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.commands.FillBiomeCommand;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.ItemLike;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
+import tech.jarno.shepherdsdelight.ModContent;
+import tech.jarno.shepherdsdelight.ShepherdsDelight;
+import tech.jarno.shepherdsdelight.Weather;
+import tech.jarno.shepherdsdelight.block.FourSkiesPieBlock;
+import tech.jarno.shepherdsdelight.block.WeatherRackBlockEntity;
+import tech.jarno.shepherdsdelight.recipe.WeatheringRecipe;
+
+/**
+ * The game tests, shared by every loader. They run with Farmer's Delight where it exists, and with the vanilla stand-ins
+ * where it doesn't. The weather is shared by the whole world, so {@code data/shepherdsdelight/test_environment} groups the
+ * tests by the weather they need.
+ */
+public final class WeatherRackTests {
+    /** One test function. The loaders register them under these names, for the files in {@code data/shepherdsdelight/test_instance}. */
+    public record TestCase(String name, Consumer<GameTestHelper> function) {
+    }
+
+    public static final List<TestCase> TESTS = List.of(
+            new TestCase("sun_dries_food", WeatherRackTests::sunDriesFood),
+            new TestCase("a_roof_blocks_the_sun_but_glass_does_not", WeatherRackTests::aRoofBlocksTheSunButGlassDoesNot),
+            new TestCase("nothing_dries_at_night", WeatherRackTests::nothingDriesAtNight),
+            new TestCase("rain_steeps_food_unless_covered", WeatherRackTests::rainSteepsFoodUnlessCovered),
+            new TestCase("snow_freezes_food", WeatherRackTests::snowFreezesFood),
+            new TestCase("deserts_stay_sunny_when_it_rains_elsewhere", WeatherRackTests::desertsStaySunnyWhenItRainsElsewhere),
+            new TestCase("progress_pauses_in_other_weather", WeatherRackTests::progressPausesInOtherWeather),
+            new TestCase("lightning_cooks_nearby_racks", WeatherRackTests::lightningCooksNearbyRacks),
+            new TestCase("right_clicking_places_and_collects", WeatherRackTests::rightClickingPlacesAndCollects),
+            new TestCase("only_weatherable_items_fit", WeatherRackTests::onlyWeatherableItemsFit),
+            new TestCase("breaking_drops_the_rack_and_its_food", WeatherRackTests::breakingDropsTheRackAndItsFood),
+            new TestCase("progress_survives_saving", WeatherRackTests::progressSurvivesSaving),
+            new TestCase("recipes_survive_the_trip_to_clients", WeatherRackTests::recipesSurviveTheTripToClients),
+            new TestCase("foods_give_their_bonus", WeatherRackTests::foodsGiveTheirBonus),
+            new TestCase("the_pie_can_be_eaten_and_cut", WeatherRackTests::thePieCanBeEatenAndCut),
+            new TestCase("only_whole_pies_drop", WeatherRackTests::onlyWholePiesDrop),
+            new TestCase("crafting_recipes_work", WeatherRackTests::craftingRecipesWork));
+
+    private static final BlockPos CENTER = new BlockPos(4, 1, 4);
+
+    /** Only asked for while a test runs: this class can load before Farmer's Delight has registered anything. */
+    private static boolean hasFarmersDelight() {
+        return BuiltInRegistries.ITEM.getOptional(farmersDelight("tomato")).isPresent();
+    }
+
+    // --- Sun ---
+
+    private static void sunDriesFood(GameTestHelper helper) {
+        Item food = hasFarmersDelight() ? BuiltInRegistries.ITEM.getValue(farmersDelight("tomato")) : Items.BEEF;
+        Item dried = hasFarmersDelight() ? ModContent.SUN_DRIED_TOMATOES.get() : ModContent.JERKY.get();
+        WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.PLAINS, Items.BEEF, Items.MUTTON, food, Items.KELP);
+        helper.runAtTickTime(1100, () -> assertSlots(helper, rack, Items.BEEF, Items.MUTTON, food, Items.KELP));
+        helper.runAtTickTime(2300, () -> assertSlots(helper, rack, Items.BEEF, Items.MUTTON, food, Items.DRIED_KELP));
+        helper.runAtTickTime(2600, () -> {
+            assertSlots(helper, rack, ModContent.JERKY.get(), ModContent.JERKY.get(), dried, Items.DRIED_KELP);
+            helper.succeed();
+        });
+    }
+
+    private static void aRoofBlocksTheSunButGlassDoesNot(GameTestHelper helper) {
+        BlockPos indoors = new BlockPos(1, 1, 1);
+        BlockPos greenhouse = new BlockPos(7, 1, 7);
+        WeatherRackBlockEntity roofed = rack(helper, indoors, Biomes.PLAINS, Items.KELP);
+        WeatherRackBlockEntity glazed = rack(helper, greenhouse, Biomes.PLAINS, Items.KELP);
+        helper.setBlock(indoors.above(3), Blocks.STONE);
+        helper.setBlock(greenhouse.above(3), Blocks.GLASS);
+        helper.runAtTickTime(1500, () -> {
+            assertSlots(helper, roofed, Items.KELP);
+            assertSlots(helper, glazed, Items.DRIED_KELP);
+            helper.succeed();
+        });
+    }
+
+    private static void nothingDriesAtNight(GameTestHelper helper) {
+        WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.PLAINS, Items.KELP);
+        helper.runAtTickTime(1500, () -> {
+            assertSlots(helper, rack, Items.KELP);
+            helper.succeed();
+        });
+    }
+
+    // --- Rain and snow ---
+
+    private static void rainSteepsFoodUnlessCovered(GameTestHelper helper) {
+        BlockPos greenhouse = new BlockPos(7, 1, 7);
+        WeatherRackBlockEntity open = rack(helper, new BlockPos(1, 1, 1), Biomes.PLAINS, Items.DRIED_KELP, Items.KELP, Items.SWEET_BERRIES);
+        WeatherRackBlockEntity glazed = rack(helper, greenhouse, Biomes.PLAINS, Items.DRIED_KELP, Items.KELP);
+        helper.setBlock(greenhouse.above(3), Blocks.GLASS);
+        setRaining(helper, true);
+        helper.runAtTickTime(1500, () -> {
+            assertSlots(helper, open, ModContent.RAINDROP_CAKE.get(), Items.KELP, Items.SWEET_BERRIES);
+            assertSlots(helper, glazed, Items.DRIED_KELP, Items.KELP);
+            helper.succeed();
+        });
+    }
+
+    private static void snowFreezesFood(GameTestHelper helper) {
+        WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.SNOWY_PLAINS, Items.SWEET_BERRIES, Items.GLOW_BERRIES, Items.DRIED_KELP);
+        setRaining(helper, true);
+        helper.runAtTickTime(1500, () -> {
+            assertSlots(helper, rack, ModContent.BERRY_SNOW_CONE.get(), ModContent.BERRY_SNOW_CONE.get(), Items.DRIED_KELP);
+            helper.succeed();
+        });
+    }
+
+    private static void desertsStaySunnyWhenItRainsElsewhere(GameTestHelper helper) {
+        WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.DESERT, Items.KELP);
+        setRaining(helper, true);
+        helper.runAtTickTime(1500, () -> {
+            helper.assertTrue(helper.getLevel().isRaining(), "It should be raining");
+            assertSlots(helper, rack, Items.DRIED_KELP);
+            helper.succeed();
+        });
+    }
+
+    private static void progressPausesInOtherWeather(GameTestHelper helper) {
+        WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.PLAINS, Items.BEEF);
+        helper.runAtTickTime(1500, () -> setRaining(helper, true));
+        helper.runAtTickTime(2700, () -> {
+            assertSlots(helper, rack, Items.BEEF);
+            setRaining(helper, false);
+        });
+        // 1500 + 1000 ticks of sun is enough, 1000 on its own isn't.
+        helper.runAtTickTime(3700, () -> {
+            assertSlots(helper, rack, ModContent.JERKY.get());
+            helper.succeed();
+        });
+    }
+
+    // --- Lightning ---
+
+    private static void lightningCooksNearbyRacks(GameTestHelper helper) {
+        BlockPos rod = new BlockPos(1, 1, 1);
+        BlockPos covered = new BlockPos(1, 1, 3);
+        WeatherRackBlockEntity near = rack(helper, new BlockPos(4, 1, 1), Biomes.PLAINS, Items.BEEF, Items.POTATO, Items.KELP);
+        WeatherRackBlockEntity far = rack(helper, new BlockPos(7, 1, 1), Biomes.PLAINS, Items.BEEF);
+        WeatherRackBlockEntity roofed = rack(helper, covered, Biomes.PLAINS, Items.BEEF);
+        helper.setBlock(covered.above(2), Blocks.STONE);
+        helper.setBlock(rod, BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace("lightning_rod")));
+
+        Vec3 strike = Vec3.atBottomCenterOf(helper.absolutePos(rod.above()));
+        run(helper, String.format(Locale.ROOT, "summon lightning_bolt %.1f %.1f %.1f", strike.x, strike.y, strike.z));
+
+        helper.runAtTickTime(40, () -> {
+            assertSlots(helper, near, ModContent.THUNDER_STEAK.get(), ModContent.ZAPPED_POTATO.get(), Items.KELP);
+            assertSlots(helper, far, Items.BEEF);
+            assertSlots(helper, roofed, Items.BEEF);
+            helper.assertBlockPresent(ModContent.WEATHER_RACK.get(), new BlockPos(4, 1, 1));
+            helper.succeed();
+        });
+    }
+
+    // --- Using the rack by hand ---
+
+    private static void rightClickingPlacesAndCollects(GameTestHelper helper) {
+        WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.PLAINS);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BEEF, 6));
+        for (int i = 0; i < WeatherRackBlockEntity.SLOTS; i++) {
+            helper.useBlock(CENTER, player);
+        }
+        assertSlots(helper, rack, Items.BEEF, Items.BEEF, Items.BEEF, Items.BEEF);
+        helper.assertValueEqual(player.getMainHandItem().getCount(), 2, "beef left in hand");
+
+        // Nothing is finished, so one more click takes one piece back.
+        helper.useBlock(CENTER, player);
+        helper.assertValueEqual(player.getInventory().countItem(Items.BEEF), 3, "beef after taking one back");
+
+        rack.onLightningStrike(helper.getLevel());
+        rack.place(helper.getLevel(), new ItemStack(Items.KELP));
+        player.getInventory().clearContent();
+        helper.useBlock(CENTER, player);
+        helper.assertValueEqual(player.getInventory().countItem(ModContent.THUNDER_STEAK.get()), 3, "finished steaks collected");
+        // The unfinished kelp stays put.
+        assertSlots(helper, rack, Items.AIR, Items.AIR, Items.AIR, Items.KELP);
+        helper.succeed();
+    }
+
+    private static void onlyWeatherableItemsFit(GameTestHelper helper) {
+        WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.PLAINS);
+        helper.assertFalse(rack.canPlace(helper.getLevel(), new ItemStack(Items.DIAMOND)), "Diamonds don't belong on the rack");
+        helper.assertFalse(rack.canPlace(helper.getLevel(), new ItemStack(ModContent.JERKY.get())), "Jerky is already done");
+
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND));
+        helper.useBlock(CENTER, player);
+        helper.assertTrue(rack.isEmpty() && player.getMainHandItem().is(Items.DIAMOND), "The diamond should stay in the hand");
+
+        rack.place(helper.getLevel(), new ItemStack(Items.BEEF));
+        helper.assertTrue(rack.isWeathering(0, Weather.SUN) && rack.isWeathering(0, Weather.LIGHTNING), "Sun and lightning should affect beef");
+        helper.assertFalse(rack.isWeathering(0, Weather.RAIN) || rack.isWeathering(0, Weather.SNOW), "Rain and snow shouldn't affect beef");
+        helper.succeed();
+    }
+
+    private static void breakingDropsTheRackAndItsFood(GameTestHelper helper) {
+        rack(helper, CENTER, Biomes.PLAINS, Items.BEEF, Items.POTATO);
+        helper.getLevel().destroyBlock(helper.absolutePos(CENTER), true);
+        helper.assertItemEntityCountIs(Items.BEEF, CENTER, 2, 1);
+        helper.assertItemEntityCountIs(Items.POTATO, CENTER, 2, 1);
+        helper.assertItemEntityCountIs(ModContent.WEATHER_RACK_ITEM.get(), CENTER, 2, 1);
+        helper.succeed();
+    }
+
+    // --- Saving and syncing ---
+
+    private static void progressSurvivesSaving(GameTestHelper helper) {
+        WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.PLAINS, Items.KELP);
+        helper.runAtTickTime(800, () -> {
+            var registries = helper.getLevel().registryAccess();
+            CompoundTag saved = rack.saveWithFullMetadata(registries);
+            BlockEntity loaded = BlockEntity.loadStatic(helper.absolutePos(CENTER), helper.getBlockState(CENTER), saved, registries);
+            helper.assertValueEqual(loaded.saveWithFullMetadata(registries), saved, "saved data");
+            helper.getLevel().setBlockEntity(loaded);
+        });
+        // Restarting from zero would need 2000 ticks.
+        helper.runAtTickTime(1400, () -> {
+            assertSlots(helper, helper.getBlockEntity(CENTER, WeatherRackBlockEntity.class), Items.DRIED_KELP);
+            helper.succeed();
+        });
+    }
+
+    private static void recipesSurviveTheTripToClients(GameTestHelper helper) {
+        List<WeatheringRecipe> recipes = WeatheringRecipe.all(helper.getLevel()).toList();
+        helper.assertValueEqual(recipes.size(), 7, "number of weathering recipes");
+        for (WeatheringRecipe recipe : recipes) {
+            RegistryFriendlyByteBuf buffer = RegistryFriendlyByteBuf.decorator(helper.getLevel().registryAccess()).apply(Unpooled.buffer());
+            WeatheringRecipe.STREAM_CODEC.encode(buffer, recipe);
+            WeatheringRecipe copy = WeatheringRecipe.STREAM_CODEC.decode(buffer);
+            helper.assertTrue(copy.weather() == recipe.weather() && copy.time() == recipe.time() && copy.result().equals(recipe.result())
+                    && ingredients(copy).equals(ingredients(recipe)), recipe + " changed in transit");
+        }
+        helper.succeed();
+    }
+
+    private static Set<String> ingredients(WeatheringRecipe recipe) {
+        return recipe.ingredient().items().map(Holder::getRegisteredName).collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    // --- Food ---
+
+    private static void foodsGiveTheirBonus(GameTestHelper helper) {
+        helper.assertFalse(eat(helper, ModContent.RAINDROP_CAKE.get()).isOnFire(), "Raindrop cake should put out fire");
+        helper.assertTrue(eat(helper, ModContent.JERKY.get()).isOnFire(), "Jerky shouldn't put out fire");
+        helper.assertTrue(eat(helper, ModContent.BERRY_SNOW_CONE.get()).hasEffect(MobEffects.FIRE_RESISTANCE), "Snow cone should give fire resistance");
+        helper.assertTrue(eat(helper, ModContent.THUNDER_STEAK.get()).hasEffect(MobEffects.SPEED), "Thunder steak should give speed");
+        helper.assertTrue(eat(helper, ModContent.ZAPPED_POTATO.get()).hasEffect(MobEffects.SPEED), "Zapped potato should give speed");
+        helper.assertTrue(eat(helper, ModContent.FOUR_SKIES_PIE_SLICE.get()).hasEffect(pieEffect()), "Pie should give its effect");
+
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        helper.assertValueEqual(new ItemStack(ModContent.SUN_DRIED_TOMATOES.get()).getUseDuration(player), 10, "ticks to eat sun-dried tomatoes");
+        helper.assertValueEqual(new ItemStack(ModContent.THUNDER_STEAK.get()).getUseDuration(player), 32, "ticks to eat a steak");
+        helper.succeed();
+    }
+
+    private static Player eat(GameTestHelper helper, Item food) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.getFoodData().setFoodLevel(5);
+        player.igniteForSeconds(10);
+        ItemStack stack = new ItemStack(food);
+        stack.finishUsingItem(helper.getLevel(), player);
+        helper.assertTrue(stack.isEmpty(), food + " should be used up");
+        helper.assertTrue(player.getFoodData().getFoodLevel() > 5, food + " should fill you up");
+        return player;
+    }
+
+    private static Holder<MobEffect> pieEffect() {
+        return hasFarmersDelight() ? BuiltInRegistries.MOB_EFFECT.get(farmersDelight("nourishment")).orElseThrow() : MobEffects.ABSORPTION;
+    }
+
+    private static void thePieCanBeEatenAndCut(GameTestHelper helper) {
+        helper.setBlock(CENTER, ModContent.FOUR_SKIES_PIE.get());
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        helper.useBlock(CENTER, player);
+        helper.assertBlockProperty(CENTER, FourSkiesPieBlock.BITES, 0); // Not hungry yet.
+
+        player.getFoodData().setFoodLevel(5);
+        helper.useBlock(CENTER, player);
+        helper.assertBlockProperty(CENTER, FourSkiesPieBlock.BITES, 1);
+        helper.assertValueEqual(player.getFoodData().getFoodLevel(), 5 + FourSkiesPieBlock.SLICE_NUTRITION, "hunger after one bite");
+        helper.assertTrue(player.hasEffect(pieEffect()), "A bite should give the pie's effect");
+
+        int slices = 3;
+        if (hasFarmersDelight()) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(BuiltInRegistries.ITEM.getValue(farmersDelight("iron_knife"))));
+            helper.useBlock(CENTER, player);
+            helper.assertBlockProperty(CENTER, FourSkiesPieBlock.BITES, 2);
+            helper.assertItemEntityCountIs(ModContent.FOUR_SKIES_PIE_SLICE.get(), CENTER, 2, 1);
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            slices--;
+        }
+        for (int i = 0; i < slices; i++) {
+            player.getFoodData().setFoodLevel(5);
+            helper.useBlock(CENTER, player);
+        }
+        helper.assertBlockPresent(Blocks.AIR, CENTER);
+        helper.succeed();
+    }
+
+    private static void onlyWholePiesDrop(GameTestHelper helper) {
+        BlockPos cut = CENTER.east(4);
+        helper.setBlock(CENTER, ModContent.FOUR_SKIES_PIE.get());
+        helper.setBlock(cut, ModContent.FOUR_SKIES_PIE.get().defaultBlockState().setValue(FourSkiesPieBlock.BITES, 1));
+        helper.getLevel().destroyBlock(helper.absolutePos(CENTER), true);
+        helper.getLevel().destroyBlock(helper.absolutePos(cut), true);
+        helper.assertItemEntityPresent(ModContent.FOUR_SKIES_PIE_ITEM.get(), CENTER, 1);
+        helper.assertItemEntityNotPresent(ModContent.FOUR_SKIES_PIE_ITEM.get(), cut, 1);
+        helper.succeed();
+    }
+
+    private static void craftingRecipesWork(GameTestHelper helper) {
+        assertCraftsRack(helper, Items.STRING);
+        assertCraftsPie(helper, Items.BREAD);
+        if (hasFarmersDelight()) {
+            assertCraftsRack(helper, BuiltInRegistries.ITEM.getValue(farmersDelight("canvas")));
+            assertCraftsPie(helper, BuiltInRegistries.ITEM.getValue(farmersDelight("pie_crust")));
+            ResourceKey<Recipe<?>> cutting = ResourceKey.create(Registries.RECIPE, ShepherdsDelight.id("cutting/four_skies_pie"));
+            helper.assertTrue(helper.getLevel().recipeAccess().byKey(cutting).isPresent(), "The cutting board recipe should load");
+        }
+        Item slice = ModContent.FOUR_SKIES_PIE_SLICE.get();
+        assertCrafts(helper, ModContent.FOUR_SKIES_PIE_ITEM.get(), 2, 2, slice, slice, slice, slice);
+        // Two sun foods and no lightning food isn't a Four Skies Pie.
+        helper.assertTrue(craft(helper, 3, 2, ModContent.JERKY.get(), ModContent.RAINDROP_CAKE.get(), ModContent.BERRY_SNOW_CONE.get(),
+                ModContent.SUN_DRIED_TOMATOES.get(), Items.BREAD, Items.AIR).isEmpty(), "The pie needs all four skies");
+        helper.succeed();
+    }
+
+    private static void assertCraftsRack(GameTestHelper helper, Item mesh) {
+        assertCrafts(helper, ModContent.WEATHER_RACK_ITEM.get(), 3, 3,
+                Items.STICK, Items.STICK, Items.STICK,
+                Items.COPPER_INGOT, mesh, Items.COPPER_INGOT,
+                Items.OAK_PLANKS, Items.AIR, Items.OAK_PLANKS);
+    }
+
+    private static void assertCraftsPie(GameTestHelper helper, Item crust) {
+        assertCrafts(helper, ModContent.FOUR_SKIES_PIE_ITEM.get(), 3, 2,
+                ModContent.JERKY.get(), ModContent.RAINDROP_CAKE.get(), ModContent.BERRY_SNOW_CONE.get(),
+                ModContent.ZAPPED_POTATO.get(), crust, Items.AIR);
+    }
+
+    private static void assertCrafts(GameTestHelper helper, Item result, int width, int height, ItemLike... grid) {
+        ItemStack crafted = craft(helper, width, height, grid);
+        helper.assertTrue(crafted.is(result), "Expected " + result + " but crafted " + crafted);
+    }
+
+    private static ItemStack craft(GameTestHelper helper, int width, int height, ItemLike... grid) {
+        CraftingInput input = CraftingInput.of(width, height, Arrays.stream(grid).map(item -> item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item)).toList());
+        return helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
+                .map(recipe -> recipe.value().assemble(input))
+                .orElse(ItemStack.EMPTY);
+    }
+
+    // --- Helpers ---
+
+    private static Identifier farmersDelight(String name) {
+        return Identifier.fromNamespaceAndPath(ShepherdsDelight.FARMERS_DELIGHT, name);
+    }
+
+    private static WeatherRackBlockEntity rack(GameTestHelper helper, BlockPos pos, ResourceKey<Biome> biome, Item... food) {
+        ServerLevel level = helper.getLevel();
+        BlockPos center = helper.absolutePos(pos);
+        FillBiomeCommand.fill(level, center.offset(-8, -4, -8), center.offset(8, 8, 8),
+                level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(biome));
+        Block rackBlock = ModContent.WEATHER_RACK.get();
+        helper.setBlock(pos, rackBlock);
+        WeatherRackBlockEntity rack = helper.getBlockEntity(pos, WeatherRackBlockEntity.class);
+        for (Item item : food) {
+            helper.assertTrue(rack.canPlace(level, new ItemStack(item)), item + " should fit on the rack");
+            rack.place(level, new ItemStack(item));
+        }
+        return rack;
+    }
+
+    private static void assertSlots(GameTestHelper helper, WeatherRackBlockEntity rack, Item... expected) {
+        for (int i = 0; i < expected.length; i++) {
+            helper.assertTrue(rack.getItem(i).is(expected[i]), "Slot " + i + " should hold " + expected[i] + " but holds " + rack.getItem(i));
+        }
+    }
+
+    /** Skips the few seconds in which the sky slowly changes. */
+    private static void setRaining(GameTestHelper helper, boolean raining) {
+        run(helper, "weather " + (raining ? "rain" : "clear"));
+        helper.getLevel().setRainLevel(raining ? 1.0F : 0.0F);
+    }
+
+    private static void run(GameTestHelper helper, String command) {
+        MinecraftServer server = helper.getLevel().getServer();
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(helper.getLevel()), command);
+    }
+}

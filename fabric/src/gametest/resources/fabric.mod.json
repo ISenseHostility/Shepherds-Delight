@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "shepherdsdelight_gametest",
+  "version": "1.0.0",
+  "name": "Shepherd's Delight Game Tests",
+  "description": "The game tests for Shepherd's Delight. Only used by the runGameTestServer task, never shipped.",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "tech.jarno.shepherdsdelight.fabric.gametest.FabricWeatherRackTests"
+    ]
+  },
+  "depends": {
+    "shepherdsdelight": "*"
+  }
+}

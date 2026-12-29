@@ -1,0 +1,14 @@
+modLoader="javafml"
+loaderVersion="*"
+license="MIT"
+[[mods]]
+modId="shepherdsdelight_gametest"
+version="1.0.0"
+displayName="Shepherd's Delight Game Tests"
+description='''The game tests for Shepherd's Delight. Only used by the runGameTestServer task, never shipped.'''
+[[dependencies.shepherdsdelight_gametest]]
+modId="shepherdsdelight"
+mandatory=true
+versionRange="*"
+ordering="AFTER"
+side="BOTH"

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "///",
+    "CMC",
+    "# #"
+  ],
+  "key": {
+    "/": "minecraft:stick",
+    "C": "minecraft:copper_ingot",
+    "M": "#shepherdsdelight:rack_meshes",
+    "#": "#minecraft:planks"
+  },
+  "result": {
+    "id": "shepherdsdelight:weather_rack"
+  }
+}

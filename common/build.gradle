@@ -1,0 +1,32 @@
+plugins {
+    id 'multiloader-common'
+    id 'net.neoforged.moddev'
+}
+
+// Vanilla-only (no loader) Minecraft for the shared code
+neoForge {
+    neoFormVersion = neo_form_version
+}
+
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+}
+
+configurations {
+    ['commonJava', 'commonResources', 'commonGametestJava', 'commonGametestResources'].each {
+        create(it) {
+            canBeResolved = false
+            canBeConsumed = true
+        }
+    }
+}
+
+// Every source folder (src/main plus the version overlays picked in multiloader-common) is handed to the loader projects
+artifacts {
+    sourceSets.main.java.srcDirs.findAll { it.exists() }.each { commonJava it }
+    sourceSets.main.resources.srcDirs.findAll { it.exists() }.each { commonResources it }
+    commonGametestJava sourceSets.gametest.java.sourceDirectories.singleFile
+    commonGametestResources sourceSets.gametest.resources.sourceDirectories.singleFile
+}
