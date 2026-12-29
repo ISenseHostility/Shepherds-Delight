@@ -1,9 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "shepherdsdelight:lightning",
-  "function": "shepherdsdelight:breaking_drops_the_rack_and_its_food",
-  "structure": "shepherdsdelight:empty",
-  "max_ticks": 100,
-  "required": true,
-  "sky_access": true
-}

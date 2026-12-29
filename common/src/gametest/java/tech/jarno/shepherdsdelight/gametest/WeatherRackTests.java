@@ -4,10 +4,7 @@ import io.netty.buffer.Unpooled;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
-import java.util.TreeSet;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -15,8 +12,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.commands.FillBiomeCommand;
 import net.minecraft.server.level.ServerLevel;
@@ -28,7 +25,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
-import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.ItemLike;
@@ -47,32 +43,48 @@ import tech.jarno.shepherdsdelight.recipe.WeatheringRecipe;
 
 /**
  * The game tests, shared by every loader. They run with Farmer's Delight where it exists, and with the vanilla stand-ins
- * where it doesn't. The weather is shared by the whole world, so {@code data/shepherdsdelight/test_environment} groups the
- * tests by the weather they need.
+ * where it doesn't.
  */
 public final class WeatherRackTests {
-    /** One test function. The loaders register them under these names, for the files in {@code data/shepherdsdelight/test_instance}. */
-    public record TestCase(String name, Consumer<GameTestHelper> function) {
+    public static final String STRUCTURE = "shepherdsdelight:empty";
+
+    /** The weather is shared by the whole world, so the tests run in batches by the sky they need. */
+    public enum Sky {
+        ANY, SUN, NIGHT, RAIN, SNOW, DESERT_RAIN, CHANGING, LIGHTNING;
+
+        public String batch() {
+            return "shepherdsdelight." + name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** One test function. The loaders register them under these names. */
+    public record TestCase(String name, Sky sky, int maxTicks, Consumer<GameTestHelper> test) {
+        public Consumer<GameTestHelper> function() {
+            return helper -> {
+                setSky(helper, this.sky);
+                this.test.accept(helper);
+            };
+        }
     }
 
     public static final List<TestCase> TESTS = List.of(
-            new TestCase("sun_dries_food", WeatherRackTests::sunDriesFood),
-            new TestCase("a_roof_blocks_the_sun_but_glass_does_not", WeatherRackTests::aRoofBlocksTheSunButGlassDoesNot),
-            new TestCase("nothing_dries_at_night", WeatherRackTests::nothingDriesAtNight),
-            new TestCase("rain_steeps_food_unless_covered", WeatherRackTests::rainSteepsFoodUnlessCovered),
-            new TestCase("snow_freezes_food", WeatherRackTests::snowFreezesFood),
-            new TestCase("deserts_stay_sunny_when_it_rains_elsewhere", WeatherRackTests::desertsStaySunnyWhenItRainsElsewhere),
-            new TestCase("progress_pauses_in_other_weather", WeatherRackTests::progressPausesInOtherWeather),
-            new TestCase("lightning_cooks_nearby_racks", WeatherRackTests::lightningCooksNearbyRacks),
-            new TestCase("right_clicking_places_and_collects", WeatherRackTests::rightClickingPlacesAndCollects),
-            new TestCase("only_weatherable_items_fit", WeatherRackTests::onlyWeatherableItemsFit),
-            new TestCase("breaking_drops_the_rack_and_its_food", WeatherRackTests::breakingDropsTheRackAndItsFood),
-            new TestCase("progress_survives_saving", WeatherRackTests::progressSurvivesSaving),
-            new TestCase("recipes_survive_the_trip_to_clients", WeatherRackTests::recipesSurviveTheTripToClients),
-            new TestCase("foods_give_their_bonus", WeatherRackTests::foodsGiveTheirBonus),
-            new TestCase("the_pie_can_be_eaten_and_cut", WeatherRackTests::thePieCanBeEatenAndCut),
-            new TestCase("only_whole_pies_drop", WeatherRackTests::onlyWholePiesDrop),
-            new TestCase("crafting_recipes_work", WeatherRackTests::craftingRecipesWork));
+            new TestCase("sun_dries_food", Sky.SUN, 2800, WeatherRackTests::sunDriesFood),
+            new TestCase("a_roof_blocks_the_sun_but_glass_does_not", Sky.SUN, 1600, WeatherRackTests::aRoofBlocksTheSunButGlassDoesNot),
+            new TestCase("nothing_dries_at_night", Sky.NIGHT, 1600, WeatherRackTests::nothingDriesAtNight),
+            new TestCase("rain_steeps_food_unless_covered", Sky.RAIN, 1600, WeatherRackTests::rainSteepsFoodUnlessCovered),
+            new TestCase("snow_freezes_food", Sky.SNOW, 1600, WeatherRackTests::snowFreezesFood),
+            new TestCase("deserts_stay_sunny_when_it_rains_elsewhere", Sky.DESERT_RAIN, 1600, WeatherRackTests::desertsStaySunnyWhenItRainsElsewhere),
+            new TestCase("progress_pauses_in_other_weather", Sky.CHANGING, 4000, WeatherRackTests::progressPausesInOtherWeather),
+            new TestCase("lightning_cooks_nearby_racks", Sky.LIGHTNING, 100, WeatherRackTests::lightningCooksNearbyRacks),
+            new TestCase("right_clicking_places_and_collects", Sky.LIGHTNING, 100, WeatherRackTests::rightClickingPlacesAndCollects),
+            new TestCase("only_weatherable_items_fit", Sky.LIGHTNING, 100, WeatherRackTests::onlyWeatherableItemsFit),
+            new TestCase("breaking_drops_the_rack_and_its_food", Sky.LIGHTNING, 100, WeatherRackTests::breakingDropsTheRackAndItsFood),
+            new TestCase("progress_survives_saving", Sky.SUN, 1600, WeatherRackTests::progressSurvivesSaving),
+            new TestCase("recipes_survive_the_trip_to_clients", Sky.ANY, 100, WeatherRackTests::recipesSurviveTheTripToClients),
+            new TestCase("foods_give_their_bonus", Sky.ANY, 100, WeatherRackTests::foodsGiveTheirBonus),
+            new TestCase("the_pie_can_be_eaten_and_cut", Sky.ANY, 100, WeatherRackTests::thePieCanBeEatenAndCut),
+            new TestCase("only_whole_pies_drop", Sky.ANY, 100, WeatherRackTests::onlyWholePiesDrop),
+            new TestCase("crafting_recipes_work", Sky.ANY, 100, WeatherRackTests::craftingRecipesWork));
 
     private static final BlockPos CENTER = new BlockPos(4, 1, 4);
 
@@ -84,7 +96,7 @@ public final class WeatherRackTests {
     // --- Sun ---
 
     private static void sunDriesFood(GameTestHelper helper) {
-        Item food = hasFarmersDelight() ? BuiltInRegistries.ITEM.getValue(farmersDelight("tomato")) : Items.BEEF;
+        Item food = hasFarmersDelight() ? BuiltInRegistries.ITEM.get(farmersDelight("tomato")) : Items.BEEF;
         Item dried = hasFarmersDelight() ? ModContent.SUN_DRIED_TOMATOES.get() : ModContent.JERKY.get();
         WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.PLAINS, Items.BEEF, Items.MUTTON, food, Items.KELP);
         helper.runAtTickTime(1100, () -> assertSlots(helper, rack, Items.BEEF, Items.MUTTON, food, Items.KELP));
@@ -124,7 +136,6 @@ public final class WeatherRackTests {
         WeatherRackBlockEntity open = rack(helper, new BlockPos(1, 1, 1), Biomes.PLAINS, Items.DRIED_KELP, Items.KELP, Items.SWEET_BERRIES);
         WeatherRackBlockEntity glazed = rack(helper, greenhouse, Biomes.PLAINS, Items.DRIED_KELP, Items.KELP);
         helper.setBlock(greenhouse.above(3), Blocks.GLASS);
-        setRaining(helper, true);
         helper.runAtTickTime(1500, () -> {
             assertSlots(helper, open, ModContent.RAINDROP_CAKE.get(), Items.KELP, Items.SWEET_BERRIES);
             assertSlots(helper, glazed, Items.DRIED_KELP, Items.KELP);
@@ -134,7 +145,6 @@ public final class WeatherRackTests {
 
     private static void snowFreezesFood(GameTestHelper helper) {
         WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.SNOWY_PLAINS, Items.SWEET_BERRIES, Items.GLOW_BERRIES, Items.DRIED_KELP);
-        setRaining(helper, true);
         helper.runAtTickTime(1500, () -> {
             assertSlots(helper, rack, ModContent.BERRY_SNOW_CONE.get(), ModContent.BERRY_SNOW_CONE.get(), Items.DRIED_KELP);
             helper.succeed();
@@ -143,7 +153,6 @@ public final class WeatherRackTests {
 
     private static void desertsStaySunnyWhenItRainsElsewhere(GameTestHelper helper) {
         WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.DESERT, Items.KELP);
-        setRaining(helper, true);
         helper.runAtTickTime(1500, () -> {
             helper.assertTrue(helper.getLevel().isRaining(), "It should be raining");
             assertSlots(helper, rack, Items.DRIED_KELP);
@@ -174,7 +183,7 @@ public final class WeatherRackTests {
         WeatherRackBlockEntity far = rack(helper, new BlockPos(7, 1, 1), Biomes.PLAINS, Items.BEEF);
         WeatherRackBlockEntity roofed = rack(helper, covered, Biomes.PLAINS, Items.BEEF);
         helper.setBlock(covered.above(2), Blocks.STONE);
-        helper.setBlock(rod, BuiltInRegistries.BLOCK.getValue(Identifier.withDefaultNamespace("lightning_rod")));
+        helper.setBlock(rod, BuiltInRegistries.BLOCK.get(ResourceLocation.withDefaultNamespace("lightning_rod")));
 
         Vec3 strike = Vec3.atBottomCenterOf(helper.absolutePos(rod.above()));
         run(helper, String.format(Locale.ROOT, "summon lightning_bolt %.1f %.1f %.1f", strike.x, strike.y, strike.z));
@@ -206,7 +215,7 @@ public final class WeatherRackTests {
         helper.assertValueEqual(player.getInventory().countItem(Items.BEEF), 3, "beef after taking one back");
 
         rack.onLightningStrike(helper.getLevel());
-        rack.place(helper.getLevel(), new ItemStack(Items.KELP));
+        rack.place(new ItemStack(Items.KELP));
         player.getInventory().clearContent();
         helper.useBlock(CENTER, player);
         helper.assertValueEqual(player.getInventory().countItem(ModContent.THUNDER_STEAK.get()), 3, "finished steaks collected");
@@ -217,15 +226,15 @@ public final class WeatherRackTests {
 
     private static void onlyWeatherableItemsFit(GameTestHelper helper) {
         WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.PLAINS);
-        helper.assertFalse(rack.canPlace(helper.getLevel(), new ItemStack(Items.DIAMOND)), "Diamonds don't belong on the rack");
-        helper.assertFalse(rack.canPlace(helper.getLevel(), new ItemStack(ModContent.JERKY.get())), "Jerky is already done");
+        helper.assertFalse(rack.canPlace(new ItemStack(Items.DIAMOND)), "Diamonds don't belong on the rack");
+        helper.assertFalse(rack.canPlace(new ItemStack(ModContent.JERKY.get())), "Jerky is already done");
 
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND));
         helper.useBlock(CENTER, player);
         helper.assertTrue(rack.isEmpty() && player.getMainHandItem().is(Items.DIAMOND), "The diamond should stay in the hand");
 
-        rack.place(helper.getLevel(), new ItemStack(Items.BEEF));
+        rack.place(new ItemStack(Items.BEEF));
         helper.assertTrue(rack.isWeathering(0, Weather.SUN) && rack.isWeathering(0, Weather.LIGHTNING), "Sun and lightning should affect beef");
         helper.assertFalse(rack.isWeathering(0, Weather.RAIN) || rack.isWeathering(0, Weather.SNOW), "Rain and snow shouldn't affect beef");
         helper.succeed();
@@ -253,7 +262,7 @@ public final class WeatherRackTests {
         });
         // Restarting from zero would need 2000 ticks.
         helper.runAtTickTime(1400, () -> {
-            assertSlots(helper, helper.getBlockEntity(CENTER, WeatherRackBlockEntity.class), Items.DRIED_KELP);
+            assertSlots(helper, helper.getBlockEntity(CENTER), Items.DRIED_KELP);
             helper.succeed();
         });
     }
@@ -262,17 +271,17 @@ public final class WeatherRackTests {
         List<WeatheringRecipe> recipes = WeatheringRecipe.all(helper.getLevel()).toList();
         helper.assertValueEqual(recipes.size(), 7, "number of weathering recipes");
         for (WeatheringRecipe recipe : recipes) {
-            RegistryFriendlyByteBuf buffer = RegistryFriendlyByteBuf.decorator(helper.getLevel().registryAccess()).apply(Unpooled.buffer());
+            RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
             WeatheringRecipe.STREAM_CODEC.encode(buffer, recipe);
             WeatheringRecipe copy = WeatheringRecipe.STREAM_CODEC.decode(buffer);
-            helper.assertTrue(copy.weather() == recipe.weather() && copy.time() == recipe.time() && copy.result().equals(recipe.result())
-                    && ingredients(copy).equals(ingredients(recipe)), recipe + " changed in transit");
+            helper.assertTrue(copy.weather() == recipe.weather() && copy.time() == recipe.time() && ItemStack.matches(copy.result(), recipe.result())
+                    && sameItems(copy, recipe), recipe + " changed in transit");
         }
         helper.succeed();
     }
 
-    private static Set<String> ingredients(WeatheringRecipe recipe) {
-        return recipe.ingredient().items().map(Holder::getRegisteredName).collect(Collectors.toCollection(TreeSet::new));
+    private static boolean sameItems(WeatheringRecipe a, WeatheringRecipe b) {
+        return BuiltInRegistries.ITEM.stream().map(ItemStack::new).allMatch(stack -> a.ingredient().test(stack) == b.ingredient().test(stack));
     }
 
     // --- Food ---
@@ -281,8 +290,8 @@ public final class WeatherRackTests {
         helper.assertFalse(eat(helper, ModContent.RAINDROP_CAKE.get()).isOnFire(), "Raindrop cake should put out fire");
         helper.assertTrue(eat(helper, ModContent.JERKY.get()).isOnFire(), "Jerky shouldn't put out fire");
         helper.assertTrue(eat(helper, ModContent.BERRY_SNOW_CONE.get()).hasEffect(MobEffects.FIRE_RESISTANCE), "Snow cone should give fire resistance");
-        helper.assertTrue(eat(helper, ModContent.THUNDER_STEAK.get()).hasEffect(MobEffects.SPEED), "Thunder steak should give speed");
-        helper.assertTrue(eat(helper, ModContent.ZAPPED_POTATO.get()).hasEffect(MobEffects.SPEED), "Zapped potato should give speed");
+        helper.assertTrue(eat(helper, ModContent.THUNDER_STEAK.get()).hasEffect(MobEffects.MOVEMENT_SPEED), "Thunder steak should give speed");
+        helper.assertTrue(eat(helper, ModContent.ZAPPED_POTATO.get()).hasEffect(MobEffects.MOVEMENT_SPEED), "Zapped potato should give speed");
         helper.assertTrue(eat(helper, ModContent.FOUR_SKIES_PIE_SLICE.get()).hasEffect(pieEffect()), "Pie should give its effect");
 
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -303,7 +312,7 @@ public final class WeatherRackTests {
     }
 
     private static Holder<MobEffect> pieEffect() {
-        return hasFarmersDelight() ? BuiltInRegistries.MOB_EFFECT.get(farmersDelight("nourishment")).orElseThrow() : MobEffects.ABSORPTION;
+        return hasFarmersDelight() ? BuiltInRegistries.MOB_EFFECT.getHolder(farmersDelight("nourishment")).orElseThrow() : MobEffects.ABSORPTION;
     }
 
     private static void thePieCanBeEatenAndCut(GameTestHelper helper) {
@@ -320,7 +329,7 @@ public final class WeatherRackTests {
 
         int slices = 3;
         if (hasFarmersDelight()) {
-            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(BuiltInRegistries.ITEM.getValue(farmersDelight("iron_knife"))));
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(BuiltInRegistries.ITEM.get(farmersDelight("iron_knife"))));
             helper.useBlock(CENTER, player);
             helper.assertBlockProperty(CENTER, FourSkiesPieBlock.BITES, 2);
             helper.assertItemEntityCountIs(ModContent.FOUR_SKIES_PIE_SLICE.get(), CENTER, 2, 1);
@@ -350,10 +359,9 @@ public final class WeatherRackTests {
         assertCraftsRack(helper, Items.STRING);
         assertCraftsPie(helper, Items.BREAD);
         if (hasFarmersDelight()) {
-            assertCraftsRack(helper, BuiltInRegistries.ITEM.getValue(farmersDelight("canvas")));
-            assertCraftsPie(helper, BuiltInRegistries.ITEM.getValue(farmersDelight("pie_crust")));
-            ResourceKey<Recipe<?>> cutting = ResourceKey.create(Registries.RECIPE, ShepherdsDelight.id("cutting/four_skies_pie"));
-            helper.assertTrue(helper.getLevel().recipeAccess().byKey(cutting).isPresent(), "The cutting board recipe should load");
+            assertCraftsRack(helper, BuiltInRegistries.ITEM.get(farmersDelight("canvas")));
+            assertCraftsPie(helper, BuiltInRegistries.ITEM.get(farmersDelight("pie_crust")));
+            helper.assertTrue(helper.getLevel().getRecipeManager().byKey(ShepherdsDelight.id("cutting/four_skies_pie")).isPresent(), "The cutting board recipe should load");
         }
         Item slice = ModContent.FOUR_SKIES_PIE_SLICE.get();
         assertCrafts(helper, ModContent.FOUR_SKIES_PIE_ITEM.get(), 2, 2, slice, slice, slice, slice);
@@ -383,28 +391,28 @@ public final class WeatherRackTests {
 
     private static ItemStack craft(GameTestHelper helper, int width, int height, ItemLike... grid) {
         CraftingInput input = CraftingInput.of(width, height, Arrays.stream(grid).map(item -> item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item)).toList());
-        return helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
-                .map(recipe -> recipe.value().assemble(input))
+        return helper.getLevel().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
+                .map(recipe -> recipe.value().assemble(input, helper.getLevel().registryAccess()))
                 .orElse(ItemStack.EMPTY);
     }
 
     // --- Helpers ---
 
-    private static Identifier farmersDelight(String name) {
-        return Identifier.fromNamespaceAndPath(ShepherdsDelight.FARMERS_DELIGHT, name);
+    private static ResourceLocation farmersDelight(String name) {
+        return ResourceLocation.fromNamespaceAndPath(ShepherdsDelight.FARMERS_DELIGHT, name);
     }
 
     private static WeatherRackBlockEntity rack(GameTestHelper helper, BlockPos pos, ResourceKey<Biome> biome, Item... food) {
         ServerLevel level = helper.getLevel();
         BlockPos center = helper.absolutePos(pos);
         FillBiomeCommand.fill(level, center.offset(-8, -4, -8), center.offset(8, 8, 8),
-                level.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(biome));
+                level.registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(biome));
         Block rackBlock = ModContent.WEATHER_RACK.get();
         helper.setBlock(pos, rackBlock);
-        WeatherRackBlockEntity rack = helper.getBlockEntity(pos, WeatherRackBlockEntity.class);
+        WeatherRackBlockEntity rack = helper.getBlockEntity(pos);
         for (Item item : food) {
-            helper.assertTrue(rack.canPlace(level, new ItemStack(item)), item + " should fit on the rack");
-            rack.place(level, new ItemStack(item));
+            helper.assertTrue(rack.canPlace(new ItemStack(item)), item + " should fit on the rack");
+            rack.place(new ItemStack(item));
         }
         return rack;
     }
@@ -413,6 +421,13 @@ public final class WeatherRackTests {
         for (int i = 0; i < expected.length; i++) {
             helper.assertTrue(rack.getItem(i).is(expected[i]), "Slot " + i + " should hold " + expected[i] + " but holds " + rack.getItem(i));
         }
+    }
+
+    private static void setSky(GameTestHelper helper, Sky sky) {
+        run(helper, "gamerule doDaylightCycle false");
+        run(helper, "gamerule doWeatherCycle false");
+        run(helper, "time set " + (sky == Sky.NIGHT || sky == Sky.LIGHTNING ? "midnight" : "noon"));
+        setRaining(helper, sky == Sky.RAIN || sky == Sky.SNOW || sky == Sky.DESERT_RAIN);
     }
 
     /** Skips the few seconds in which the sky slowly changes. */

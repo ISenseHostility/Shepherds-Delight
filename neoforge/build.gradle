@@ -38,5 +38,6 @@ configurations {
 }
 
 dependencies {
-    localRuntime "mezz.jei:jei-${jei_minecraft_version}-neoforge:${jei_version}"
+    localRuntime "maven.modrinth:farmers-delight:${farmersdelight_neoforge_version}"
+    localRuntime "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
 }

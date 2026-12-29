@@ -1,9 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "shepherdsdelight:sun",
-  "function": "shepherdsdelight:progress_survives_saving",
-  "structure": "shepherdsdelight:empty",
-  "max_ticks": 1600,
-  "required": true,
-  "sky_access": true
-}

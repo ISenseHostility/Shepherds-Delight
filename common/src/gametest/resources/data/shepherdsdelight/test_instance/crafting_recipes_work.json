@@ -1,9 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "minecraft:default",
-  "function": "shepherdsdelight:crafting_recipes_work",
-  "structure": "shepherdsdelight:empty",
-  "max_ticks": 100,
-  "required": true,
-  "sky_access": true
-}

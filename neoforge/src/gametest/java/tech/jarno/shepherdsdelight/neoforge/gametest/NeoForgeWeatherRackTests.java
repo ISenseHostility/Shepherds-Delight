@@ -1,21 +1,22 @@
 package tech.jarno.shepherdsdelight.neoforge.gametest;
 
-import net.minecraft.core.registries.Registries;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.registries.RegisterEvent;
+import java.util.Collection;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.world.level.block.Rotation;
+import net.neoforged.neoforge.gametest.GameTestHolder;
 import tech.jarno.shepherdsdelight.ShepherdsDelight;
 import tech.jarno.shepherdsdelight.gametest.WeatherRackTests;
 
 /** Registers the shared game tests on NeoForge. Only part of the gametest source set, so never shipped. */
-@EventBusSubscriber(modid = ShepherdsDelight.MOD_ID)
+@GameTestHolder(ShepherdsDelight.MOD_ID)
 public final class NeoForgeWeatherRackTests {
     private NeoForgeWeatherRackTests() {
     }
 
-    @SubscribeEvent
-    public static void registerTestFunctions(RegisterEvent event) {
-        event.register(Registries.TEST_FUNCTION, registry ->
-                WeatherRackTests.TESTS.forEach(test -> registry.register(ShepherdsDelight.id(test.name()), test.function())));
+    @GameTestGenerator
+    public static Collection<TestFunction> tests() {
+        return WeatherRackTests.TESTS.stream().map(test -> new TestFunction(test.sky().batch(), "shepherdsdelight." + test.name(),
+                WeatherRackTests.STRUCTURE, Rotation.NONE, test.maxTicks(), 0L, true, false, 1, 1, true, test.function())).toList();
     }
 }

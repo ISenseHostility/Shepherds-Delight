@@ -1,7 +1,9 @@
 {
   "type": "shepherdsdelight:weathering",
   "weather": "lightning",
-  "ingredient": "minecraft:potato",
+  "ingredient": {
+    "item": "minecraft:potato"
+  },
   "result": {
     "id": "shepherdsdelight:zapped_potato"
   }

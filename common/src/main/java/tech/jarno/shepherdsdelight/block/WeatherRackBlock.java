@@ -4,18 +4,19 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -27,10 +28,11 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import tech.jarno.shepherdsdelight.ModContent;
-import tech.jarno.shepherdsdelight.Vanilla;
 import tech.jarno.shepherdsdelight.Weather;
 
 public class WeatherRackBlock extends BaseEntityBlock {
+    public static final MapCodec<WeatherRackBlock> CODEC = simpleCodec(WeatherRackBlock::new);
+
     private static final VoxelShape SHAPE = Shapes.or(
             Block.box(0, 8, 0, 16, 10, 16),
             Block.box(1, 0, 1, 3, 8, 3),
@@ -44,20 +46,15 @@ public class WeatherRackBlock extends BaseEntityBlock {
 
     /** Places the held food, if any weather does something to it. */
     @Override
-    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (stack.isEmpty() || !(level.getBlockEntity(pos) instanceof WeatherRackBlockEntity rack) || !rack.hasRoom()) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!(level.getBlockEntity(pos) instanceof WeatherRackBlockEntity rack) || !rack.canPlace(stack)) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
-        if (!(level instanceof ServerLevel serverLevel)) {
-            // The client doesn't know the recipes, so it leaves everything to the server, which also swings the hand.
-            return InteractionResult.CONSUME;
+        if (!level.isClientSide) {
+            rack.place(stack.consumeAndReturn(1, player));
+            level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 0.8F, 0.9F);
         }
-        if (!rack.canPlace(serverLevel, stack)) {
-            return InteractionResult.TRY_WITH_EMPTY_HAND;
-        }
-        rack.place(serverLevel, stack.consumeAndReturn(1, player));
-        level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 0.8F, 0.9F);
-        return InteractionResult.SUCCESS_SERVER;
+        return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
 
     /** Otherwise takes food back. */
@@ -66,11 +63,19 @@ public class WeatherRackBlock extends BaseEntityBlock {
         if (!(level.getBlockEntity(pos) instanceof WeatherRackBlockEntity rack) || rack.isEmpty()) {
             return InteractionResult.PASS;
         }
-        if (level instanceof ServerLevel) {
-            rack.collect().forEach(stack -> Vanilla.give(player, stack));
+        if (!level.isClientSide) {
+            rack.collect().forEach(player.getInventory()::placeItemBackInInventory);
             level.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.4F, 1.4F);
         }
-        return InteractionResult.SUCCESS;
+        return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof WeatherRackBlockEntity rack) {
+            rack.dropContents();
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     /** Shows which food is being weathered right now. */
@@ -102,7 +107,7 @@ public class WeatherRackBlock extends BaseEntityBlock {
 
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide() ? null : createTickerHelper(type, ModContent.WEATHER_RACK_ENTITY.get(), WeatherRackBlockEntity::serverTick);
+        return level.isClientSide ? null : createTickerHelper(type, ModContent.WEATHER_RACK_ENTITY.get(), WeatherRackBlockEntity::serverTick);
     }
 
     @Override
@@ -110,9 +115,15 @@ public class WeatherRackBlock extends BaseEntityBlock {
         return new WeatherRackBlockEntity(pos, state);
     }
 
-    /** Minecraft 26.4 has no block codecs anymore, hence no {@code @Override}. Before that, only data generators ask for it. */
+    @Override
     protected MapCodec<WeatherRackBlock> codec() {
-        return MapCodec.unit(this);
+        return CODEC;
+    }
+
+    /** Block entities are invisible by default. */
+    @Override
+    protected RenderShape getRenderShape(BlockState state) {
+        return RenderShape.MODEL;
     }
 
     @Override

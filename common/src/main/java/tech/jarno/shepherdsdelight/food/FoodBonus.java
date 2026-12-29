@@ -5,7 +5,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffectUtil;
@@ -28,7 +28,7 @@ public interface FoodBonus {
     };
 
     /** Farmer's Delight's Nourishment for five minutes, or a Golden Apple's Absorption without that mod. */
-    FoodBonus NOURISHMENT = effect(() -> BuiltInRegistries.MOB_EFFECT.get(Identifier.fromNamespaceAndPath(ShepherdsDelight.FARMERS_DELIGHT, "nourishment"))
+    FoodBonus NOURISHMENT = effect(() -> BuiltInRegistries.MOB_EFFECT.getHolder(ResourceLocation.fromNamespaceAndPath(ShepherdsDelight.FARMERS_DELIGHT, "nourishment"))
             .map(nourishment -> new MobEffectInstance(nourishment, 6000))
             .orElseGet(() -> new MobEffectInstance(MobEffects.ABSORPTION, 2400)));
 

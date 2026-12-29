@@ -5,16 +5,17 @@ import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
-import net.minecraft.resources.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
 import tech.jarno.shepherdsdelight.ModContent;
 import tech.jarno.shepherdsdelight.ShepherdsDelight;
-import tech.jarno.shepherdsdelight.client.ClientRecipes;
+import tech.jarno.shepherdsdelight.recipe.WeatheringRecipe;
 
 /** Only loaded when JEI is installed. */
 @JeiPlugin
 public class ShepherdsDelightJeiPlugin implements IModPlugin {
     @Override
-    public Identifier getPluginUid() {
+    public ResourceLocation getPluginUid() {
         return ShepherdsDelight.id("jei");
     }
 
@@ -26,7 +27,7 @@ public class ShepherdsDelightJeiPlugin implements IModPlugin {
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
         // Without a mod that adds tomatoes, nothing makes sun-dried ones.
-        registration.addRecipes(WeatheringCategory.TYPE, ClientRecipes.get().stream().filter(recipe -> !recipe.ingredient().isEmpty()).toList());
+        registration.addRecipes(WeatheringCategory.TYPE, WeatheringRecipe.all(Minecraft.getInstance().level).filter(recipe -> !recipe.ingredient().isEmpty()).toList());
     }
 
     @Override

@@ -1,9 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "shepherdsdelight:snow",
-  "function": "shepherdsdelight:snow_freezes_food",
-  "structure": "shepherdsdelight:empty",
-  "max_ticks": 1600,
-  "required": true,
-  "sky_access": true
-}

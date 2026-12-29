@@ -3,11 +3,21 @@
   "category": "misc",
   "group": "four_skies_pie",
   "ingredients": [
-    "#shepherdsdelight:sun_foods",
-    "#shepherdsdelight:rain_foods",
-    "#shepherdsdelight:snow_foods",
-    "#shepherdsdelight:lightning_foods",
-    "#shepherdsdelight:pie_crusts"
+    {
+      "tag": "shepherdsdelight:sun_foods"
+    },
+    {
+      "tag": "shepherdsdelight:rain_foods"
+    },
+    {
+      "tag": "shepherdsdelight:snow_foods"
+    },
+    {
+      "tag": "shepherdsdelight:lightning_foods"
+    },
+    {
+      "tag": "shepherdsdelight:pie_crusts"
+    }
   ],
   "result": {
     "id": "shepherdsdelight:four_skies_pie"

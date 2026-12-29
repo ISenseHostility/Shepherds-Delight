@@ -40,8 +40,6 @@ tasks.matching { it.name == 'runGameTestServer' }.configureEach {
 
 dependencies {
     implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
-    // Checks the event listeners at compile time (Forge EventBus 7)
-    annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.0'
 }
 
 // ForgeGradle needs classes and resources in the same folder for dev runs

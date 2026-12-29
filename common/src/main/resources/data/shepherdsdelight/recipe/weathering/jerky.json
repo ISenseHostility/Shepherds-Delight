@@ -2,9 +2,15 @@
   "type": "shepherdsdelight:weathering",
   "weather": "sun",
   "ingredient": [
-    "minecraft:beef",
-    "minecraft:mutton",
-    "minecraft:porkchop"
+    {
+      "item": "minecraft:beef"
+    },
+    {
+      "item": "minecraft:mutton"
+    },
+    {
+      "item": "minecraft:porkchop"
+    }
   ],
   "result": {
     "id": "shepherdsdelight:jerky"

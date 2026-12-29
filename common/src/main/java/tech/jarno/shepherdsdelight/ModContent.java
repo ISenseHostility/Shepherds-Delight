@@ -3,24 +3,23 @@ package tech.jarno.shepherdsdelight;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.food.FoodConstants;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.component.Consumables;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -43,39 +42,39 @@ public final class ModContent {
     private static final float NORMAL = 1.6F;
 
     // Blocks
-    public static final Entry<WeatherRackBlock> WEATHER_RACK = block("weather_rack", WeatherRackBlock::new,
-            () -> BlockBehaviour.Properties.ofFullCopy(Blocks.LECTERN).strength(1.5F).noOcclusion());
-    public static final Entry<FourSkiesPieBlock> FOUR_SKIES_PIE = block("four_skies_pie", FourSkiesPieBlock::new,
-            () -> BlockBehaviour.Properties.ofFullCopy(Blocks.CAKE));
+    public static final Entry<WeatherRackBlock> WEATHER_RACK = add(Registries.BLOCK, "weather_rack",
+            () -> new WeatherRackBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.LECTERN).strength(1.5F).noOcclusion()));
+    public static final Entry<FourSkiesPieBlock> FOUR_SKIES_PIE = add(Registries.BLOCK, "four_skies_pie",
+            () -> new FourSkiesPieBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CAKE)));
 
     public static final Entry<BlockEntityType<WeatherRackBlockEntity>> WEATHER_RACK_ENTITY = add(Registries.BLOCK_ENTITY_TYPE, "weather_rack",
             () -> Platform.INSTANCE.blockEntityType(WeatherRackBlockEntity::new, WEATHER_RACK.get()));
 
     // Items
-    public static final Entry<Item> WEATHER_RACK_ITEM = item("weather_rack", properties -> new WeatherRackItem(WEATHER_RACK.get(), properties));
+    public static final Entry<Item> WEATHER_RACK_ITEM = item("weather_rack", () -> new WeatherRackItem(WEATHER_RACK.get(), new Item.Properties()));
 
     // Sun: light food that's gone in a bite.
-    public static final Entry<Item> SUN_DRIED_TOMATOES = item("sun_dried_tomatoes", properties -> new Item(food(properties, 3, 0.6F, QUICK_BITE, false)));
-    public static final Entry<Item> JERKY = item("jerky", properties -> new Item(food(properties, 5, 0.8F, QUICK_BITE, false)));
+    public static final Entry<Item> SUN_DRIED_TOMATOES = item("sun_dried_tomatoes", () -> new Item(food(3, 0.6F, QUICK_BITE, false)));
+    public static final Entry<Item> JERKY = item("jerky", () -> new Item(food(5, 0.8F, QUICK_BITE, false)));
 
     // Rain: puts out the fire on whoever eats it.
     public static final Entry<Item> RAINDROP_CAKE = item("raindrop_cake",
-            properties -> new SkyFoodItem(food(properties, 3, 0.4F, QUICK, true), FoodBonus.DOUSE_FIRE));
+            () -> new SkyFoodItem(food(3, 0.4F, QUICK, true), FoodBonus.DOUSE_FIRE));
 
     // Snow: a short Fire Resistance.
     public static final Entry<Item> BERRY_SNOW_CONE = item("berry_snow_cone",
-            properties -> new SkyFoodItem(food(properties, 4, 0.4F, NORMAL, true), FoodBonus.effect(MobEffects.FIRE_RESISTANCE, 20 * 20, 0)));
+            () -> new SkyFoodItem(food(4, 0.4F, NORMAL, true), FoodBonus.effect(MobEffects.FIRE_RESISTANCE, 20 * 20, 0)));
 
     // Lightning: a filling meal with a jolt of Speed II.
     public static final Entry<Item> THUNDER_STEAK = item("thunder_steak",
-            properties -> new SkyFoodItem(food(properties, 10, 0.9F, NORMAL, true), FoodBonus.effect(MobEffects.SPEED, 20 * 20, 1)));
+            () -> new SkyFoodItem(food(10, 0.9F, NORMAL, true), FoodBonus.effect(MobEffects.MOVEMENT_SPEED, 20 * 20, 1)));
     public static final Entry<Item> ZAPPED_POTATO = item("zapped_potato",
-            properties -> new SkyFoodItem(food(properties, 7, 0.7F, NORMAL, true), FoodBonus.effect(MobEffects.SPEED, 10 * 20, 1)));
+            () -> new SkyFoodItem(food(7, 0.7F, NORMAL, true), FoodBonus.effect(MobEffects.MOVEMENT_SPEED, 10 * 20, 1)));
 
     // All four together.
-    public static final Entry<Item> FOUR_SKIES_PIE_ITEM = item("four_skies_pie", properties -> new BlockItem(FOUR_SKIES_PIE.get(), properties.useBlockDescriptionPrefix()));
-    public static final Entry<Item> FOUR_SKIES_PIE_SLICE = item("four_skies_pie_slice", properties -> new SkyFoodItem(
-            food(properties, FourSkiesPieBlock.SLICE_NUTRITION, FourSkiesPieBlock.SLICE_SATURATION, NORMAL, false), FoodBonus.NOURISHMENT));
+    public static final Entry<Item> FOUR_SKIES_PIE_ITEM = item("four_skies_pie", () -> new BlockItem(FOUR_SKIES_PIE.get(), new Item.Properties()));
+    public static final Entry<Item> FOUR_SKIES_PIE_SLICE = item("four_skies_pie_slice", () -> new SkyFoodItem(
+            food(FourSkiesPieBlock.SLICE_NUTRITION, FourSkiesPieBlock.SLICE_SATURATION, NORMAL, false), FoodBonus.NOURISHMENT));
 
     // Recipes
     public static final Entry<RecipeType<WeatheringRecipe>> WEATHERING = add(Registries.RECIPE_TYPE, "weathering", () -> new RecipeType<>() {
@@ -85,11 +84,12 @@ public final class ModContent {
         }
     });
     public static final Entry<RecipeSerializer<WeatheringRecipe>> WEATHERING_SERIALIZER = add(Registries.RECIPE_SERIALIZER, "weathering",
-            () -> new RecipeSerializer<>(WeatheringRecipe.CODEC, WeatheringRecipe.STREAM_CODEC));
+            WeatheringRecipe.Serializer::new);
 
-    public static final Entry<CreativeModeTab> TAB = add(Registries.CREATIVE_MODE_TAB, "main", () -> Platform.INSTANCE.creativeTab(() -> items().toList())
+    public static final Entry<CreativeModeTab> TAB = add(Registries.CREATIVE_MODE_TAB, "main", () -> Platform.INSTANCE.creativeTab()
             .title(Component.translatable("itemGroup.shepherdsdelight"))
             .icon(() -> WEATHER_RACK_ITEM.get().getDefaultInstance())
+            .displayItems((parameters, output) -> items().forEach(output::accept))
             .build());
 
     private ModContent() {
@@ -116,22 +116,14 @@ public final class ModContent {
         return ENTRIES.stream().filter(entry -> entry.registry.equals(Registries.ITEM)).map(entry -> (Item) entry.get());
     }
 
-    private static Item.Properties food(Item.Properties properties, int nutrition, float saturation, float seconds, boolean alwaysEdible) {
-        FoodProperties.Builder food = new FoodProperties.Builder().nutrition(nutrition).saturationModifier(saturation);
-        if (alwaysEdible) {
-            food.alwaysEdible();
-        }
-        return properties.food(food.build(), Consumables.defaultFood().consumeSeconds(seconds).build());
+    private static Item.Properties food(int nutrition, float saturation, float seconds, boolean alwaysEdible) {
+        // The builder only knows the normal and one quick eating time.
+        return new Item.Properties().food(new FoodProperties(nutrition, FoodConstants.saturationByModifier(nutrition, saturation), alwaysEdible, seconds,
+                Optional.empty(), List.of()));
     }
 
-    private static <T extends Block> Entry<T> block(String name, Function<BlockBehaviour.Properties, T> factory, Supplier<BlockBehaviour.Properties> properties) {
-        ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, ShepherdsDelight.id(name));
-        return add(Registries.BLOCK, name, () -> factory.apply(properties.get().setId(key)));
-    }
-
-    private static Entry<Item> item(String name, Function<Item.Properties, Item> factory) {
-        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, ShepherdsDelight.id(name));
-        return add(Registries.ITEM, name, () -> factory.apply(new Item.Properties().setId(key)));
+    private static Entry<Item> item(String name, Supplier<Item> factory) {
+        return add(Registries.ITEM, name, factory);
     }
 
     private static <R, T extends R> Entry<T> add(ResourceKey<Registry<R>> registry, String name, Supplier<T> factory) {
@@ -142,17 +134,17 @@ public final class ModContent {
 
     @FunctionalInterface
     public interface Sink {
-        void register(Identifier id, Object value);
+        void register(ResourceLocation id, Object value);
     }
 
     /** Something to register. It only exists once its registry is being filled. */
     public static final class Entry<T> implements Supplier<T> {
         private final ResourceKey<? extends Registry<?>> registry;
-        private final Identifier id;
+        private final ResourceLocation id;
         private final Supplier<T> factory;
         private T value;
 
-        private Entry(ResourceKey<? extends Registry<?>> registry, Identifier id, Supplier<T> factory) {
+        private Entry(ResourceKey<? extends Registry<?>> registry, ResourceLocation id, Supplier<T> factory) {
             this.registry = registry;
             this.id = id;
             this.factory = factory;

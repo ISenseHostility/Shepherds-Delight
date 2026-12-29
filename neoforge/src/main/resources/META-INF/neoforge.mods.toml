@@ -8,9 +8,7 @@ modId="${mod_id}"
 version="${version}"
 displayName="${mod_name}"
 displayURL="https://github.com/ISenseHostility/shepherds-delight"
-# logoFile for NeoForge 26.1.0/26.1.1, iconFile (square logo) for newer versions, which warn about logoFile alone
 logoFile="${mod_id}.png"
-iconFile="${mod_id}.png"
 credits="${credits}"
 authors="${mod_author}"
 description='''${description}'''
@@ -31,7 +29,7 @@ side="BOTH"
 
 [[dependencies.${mod_id}]]
 modId="farmersdelight"
-type="optional"
-versionRange="*"
+type="required"
+versionRange="${farmersdelight_neoforge_version_range}"
 ordering="AFTER"
 side="BOTH"

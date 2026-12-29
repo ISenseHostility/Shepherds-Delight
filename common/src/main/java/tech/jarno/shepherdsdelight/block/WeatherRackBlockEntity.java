@@ -5,8 +5,15 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -15,20 +22,19 @@ import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.BlockPositionSource;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.gameevent.GameEventListener;
 import net.minecraft.world.level.gameevent.PositionSource;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import tech.jarno.shepherdsdelight.ModContent;
 import tech.jarno.shepherdsdelight.Weather;
 import tech.jarno.shepherdsdelight.recipe.WeatheringRecipe;
 
 /** Holds up to four pieces of food and turns them into something else when the right weather hits them. */
-public class WeatherRackBlockEntity extends SyncedBlockEntity implements Clearable, GameEventListener.Provider<WeatherRackBlockEntity.LightningListener> {
+public class WeatherRackBlockEntity extends BlockEntity implements Clearable, GameEventListener.Provider<WeatherRackBlockEntity.LightningListener> {
     public static final int SLOTS = 4;
     /** Lightning this close cooks the food on the rack. */
     public static final int LIGHTNING_RADIUS = 4;
@@ -49,8 +55,6 @@ public class WeatherRackBlockEntity extends SyncedBlockEntity implements Clearab
         private Weather weather;
         private int progress;
         private boolean finished;
-        /** One bit for each {@link Weather} that does something to this food. The client shows particles by it. */
-        private byte affectedBy;
     }
 
     /** Where the food in a slot lies, relative to the block's corner. */
@@ -66,11 +70,11 @@ public class WeatherRackBlockEntity extends SyncedBlockEntity implements Clearab
         }
         Weather weather = Weather.at(level, pos);
         if (weather != null) {
-            rack.weather((ServerLevel) level, weather, CHECK_INTERVAL);
+            rack.weather(level, weather, CHECK_INTERVAL);
         }
     }
 
-    private void weather(ServerLevel level, Weather weather, int ticks) {
+    private void weather(Level level, Weather weather, int ticks) {
         boolean anyFinished = false;
         for (Slot slot : this.slots) {
             Optional<WeatheringRecipe> recipe = WeatheringRecipe.find(level, slot.stack, weather);
@@ -84,7 +88,7 @@ public class WeatherRackBlockEntity extends SyncedBlockEntity implements Clearab
             slot.progress += ticks;
             setChanged();
             if (slot.progress >= recipe.get().time()) {
-                finish(level, slot, recipe.get());
+                finish(slot, recipe.get());
                 anyFinished = true;
             }
         }
@@ -127,7 +131,7 @@ public class WeatherRackBlockEntity extends SyncedBlockEntity implements Clearab
         for (int i = 0; i < SLOTS; i++) {
             Optional<WeatheringRecipe> recipe = WeatheringRecipe.find(level, this.slots[i].stack, Weather.LIGHTNING);
             if (recipe.isPresent()) {
-                finish(level, this.slots[i], recipe.get());
+                finish(this.slots[i], recipe.get());
                 anyFinished = true;
                 Vec3 at = Vec3.atLowerCornerOf(this.worldPosition).add(slotOffset(i));
                 level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y + 0.1, at.z, 12, 0.1, 0.1, 0.1, 0.15);
@@ -140,21 +144,20 @@ public class WeatherRackBlockEntity extends SyncedBlockEntity implements Clearab
         return anyFinished;
     }
 
-    private static void finish(ServerLevel level, Slot slot, WeatheringRecipe recipe) {
-        slot.stack = recipe.result().create();
+    private static void finish(Slot slot, WeatheringRecipe recipe) {
+        slot.stack = recipe.result().copy();
         slot.weather = null;
         slot.progress = 0;
         slot.finished = true;
-        slot.affectedBy = WeatheringRecipe.affectedBy(level, slot.stack);
     }
 
     public boolean isWeathering(int slot, Weather weather) {
-        return (this.slots[slot].affectedBy & 1 << weather.ordinal()) != 0;
+        return this.level != null && WeatheringRecipe.find(this.level, this.slots[slot].stack, weather).isPresent();
     }
 
     // --- Placing and taking food ---
 
-    public boolean hasRoom() {
+    private boolean hasRoom() {
         for (Slot slot : this.slots) {
             if (slot.stack.isEmpty()) {
                 return true;
@@ -164,17 +167,16 @@ public class WeatherRackBlockEntity extends SyncedBlockEntity implements Clearab
     }
 
     /** Whether there's room, and some kind of weather does something to this item. */
-    public boolean canPlace(ServerLevel level, ItemStack stack) {
-        return hasRoom() && WeatheringRecipe.affectedBy(level, stack) != 0;
+    public boolean canPlace(ItemStack stack) {
+        return this.level != null && hasRoom() && WeatheringRecipe.isIngredient(this.level, stack);
     }
 
     /** Puts one item in the first free slot. Check {@link #canPlace} first. */
-    public void place(ServerLevel level, ItemStack stack) {
+    public void place(ItemStack stack) {
         for (int i = 0; i < SLOTS; i++) {
             if (this.slots[i].stack.isEmpty()) {
                 this.slots[i] = new Slot();
                 this.slots[i].stack = stack;
-                this.slots[i].affectedBy = WeatheringRecipe.affectedBy(level, stack);
                 sync();
                 return;
             }
@@ -226,14 +228,12 @@ public class WeatherRackBlockEntity extends SyncedBlockEntity implements Clearab
     }
 
     /** Called when the rack is broken or replaced. */
-    @Override
-    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        super.preRemoveSideEffects(pos, state);
+    void dropContents() {
         NonNullList<ItemStack> food = NonNullList.create();
         for (Slot slot : this.slots) {
             food.add(slot.stack);
         }
-        Containers.dropContents(this.level, pos, food);
+        Containers.dropContents(this.level, this.worldPosition, food);
         clearSlots();
     }
 
@@ -247,41 +247,53 @@ public class WeatherRackBlockEntity extends SyncedBlockEntity implements Clearab
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
-        ValueOutput.ValueOutputList list = output.childrenList("Slots");
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return saveWithoutMetadata(registries);
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        ListTag list = new ListTag();
         for (int i = 0; i < SLOTS; i++) {
             Slot slot = this.slots[i];
             if (slot.stack.isEmpty()) {
                 continue;
             }
-            ValueOutput saved = list.addChild();
+            CompoundTag saved = new CompoundTag();
             saved.putByte("Slot", (byte) i);
-            saved.store("Item", ItemStack.CODEC, slot.stack);
+            saved.put("Item", slot.stack.save(registries));
             if (slot.weather != null) {
                 saved.putString("Weather", slot.weather.getSerializedName());
                 saved.putInt("Progress", slot.progress);
             }
             saved.putBoolean("Finished", slot.finished);
-            saved.putByte("AffectedBy", slot.affectedBy);
+            list.add(saved);
         }
+        tag.put("Slots", list);
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
         clearSlots();
-        for (ValueInput saved : input.childrenListOrEmpty("Slots")) {
-            int index = saved.getByteOr("Slot", (byte) -1);
+        ListTag list = tag.getList("Slots", Tag.TAG_COMPOUND);
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag saved = list.getCompound(i);
+            int index = saved.getByte("Slot");
             if (index < 0 || index >= SLOTS) {
                 continue;
             }
             Slot slot = this.slots[index];
-            slot.stack = saved.read("Item", ItemStack.CODEC).orElse(ItemStack.EMPTY);
-            slot.weather = Weather.byName(saved.getStringOr("Weather", ""));
-            slot.progress = saved.getIntOr("Progress", 0);
-            slot.finished = saved.getBooleanOr("Finished", false);
-            slot.affectedBy = saved.getByteOr("AffectedBy", (byte) 0);
+            slot.stack = ItemStack.parseOptional(registries, saved.getCompound("Item"));
+            slot.weather = Weather.byName(saved.getString("Weather"));
+            slot.progress = saved.getInt("Progress");
+            slot.finished = saved.getBoolean("Finished");
         }
     }
 }

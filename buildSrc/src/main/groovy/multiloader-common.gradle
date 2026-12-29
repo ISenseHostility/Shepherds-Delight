@@ -2,44 +2,13 @@ plugins {
     id 'java-library'
 }
 
-version = "${mc}.${mod_revision}"
-
 base {
-    archivesName = "${mod_id}-${project.name}-${minecraft_label}"
+    archivesName = "${mod_id}-${project.name}-${minecraft_version}"
 }
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(java_version)
     withSourcesJar()
-}
-
-// Version specific sources. For every Minecraft version listed here where an API the mod uses changed, a project
-// can have src/before_<version> and src/from_<version> folders (each with java/ and resources/). The build adds
-// exactly one of the two, depending on the targeted minecraft_version.
-def apiBoundaries = ['26.2', '26.3', '26.4']
-
-def compareMinecraftVersions = { String a, String b ->
-    def pa = a.tokenize('.-').collect { it.isInteger() ? it as int : 0 }
-    def pb = b.tokenize('.-').collect { it.isInteger() ? it as int : 0 }
-    for (int i = 0; i < Math.max(pa.size(), pb.size()); i++) {
-        int x = i < pa.size() ? pa[i] : 0
-        int y = i < pb.size() ? pb[i] : 0
-        if (x != y) {
-            return x <=> y
-        }
-    }
-    return 0
-}
-
-ext.versionOverlays = apiBoundaries.collect { boundary ->
-    (compareMinecraftVersions(minecraft_version, boundary) >= 0 ? "from_${boundary}" : "before_${boundary}").toString()
-}
-
-sourceSets.main {
-    versionOverlays.each { overlay ->
-        java.srcDir("src/${overlay}/java")
-        resources.srcDir("src/${overlay}/resources")
-    }
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -84,22 +53,20 @@ repositories {
 
 dependencies {
     // Every project compiles the shared sources, so every project needs JEI's API. Players don't need JEI.
-    compileOnly("mezz.jei:jei-${jei_minecraft_version}-common-api:${jei_version}") {
+    compileOnly("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}") {
         transitive = false
     }
 }
 
-sourcesJar {
-    from(rootProject.file('LICENSE')) {
-        rename { "${it}_${mod_id}" }
+['sourcesJar', 'jar'].each { name ->
+    tasks.named(name, Jar) {
+        from(rootProject.file('LICENSE')) {
+            rename { "${it}_${mod_id}" }
+        }
     }
 }
 
 jar {
-    from(rootProject.file('LICENSE')) {
-        rename { "${it}_${mod_id}" }
-    }
-
     manifest {
         attributes([
                 'Specification-Title'   : mod_name,
@@ -115,25 +82,24 @@ jar {
 
 processResources {
     var expandProps = [
-            'version'                       : version,
-            'group'                         : project.group,
-            'minecraft_version'             : minecraft_version,
-            'minecraft_version_range'       : minecraft_version_range,
-            'fabric_minecraft_version_range': fabric_minecraft_version_range,
-            'pack_min_format'               : pack_min_format,
-            'pack_max_format'               : pack_max_format,
-            'fabric_loader_version_range'   : fabric_loader_version_range,
-            'mod_name'                      : mod_name,
-            'mod_author'                    : mod_author,
-            'mod_id'                        : mod_id,
-            'license'                       : license,
-            'description'                   : project.description,
-            'forge_loader_version_range'    : forge_loader_version_range,
-            'forge_version_range'           : forge_version_range,
-            'neoforge_loader_version_range' : neoforge_loader_version_range,
-            'neoforge_version_range'        : neoforge_version_range,
-            'credits'                       : credits,
-            'java_version'                  : java_version
+            'version'                              : version,
+            'minecraft_version'                    : minecraft_version,
+            'minecraft_version_range'              : minecraft_version_range,
+            'pack_format'                          : pack_format,
+            'data_pack_format'                     : data_pack_format,
+            'fabric_loader_version_range'          : fabric_loader_version_range,
+            'mod_name'                             : mod_name,
+            'mod_author'                           : mod_author,
+            'mod_id'                               : mod_id,
+            'license'                              : license,
+            'description'                          : project.description,
+            'forge_loader_version_range'           : forge_loader_version_range,
+            'forge_version_range'                  : forge_version_range,
+            'neoforge_loader_version_range'        : neoforge_loader_version_range,
+            'neoforge_version_range'               : neoforge_version_range,
+            'farmersdelight_neoforge_version_range': farmersdelight_neoforge_version_range,
+            'credits'                              : credits,
+            'java_version'                         : java_version
     ]
 
     filesMatching(['pack.mcmeta', 'fabric.mod.json', 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml', '*.mixins.json']) {

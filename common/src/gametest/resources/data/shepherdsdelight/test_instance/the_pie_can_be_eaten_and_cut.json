@@ -1,9 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "minecraft:default",
-  "function": "shepherdsdelight:the_pie_can_be_eaten_and_cut",
-  "structure": "shepherdsdelight:empty",
-  "max_ticks": 100,
-  "required": true,
-  "sky_access": true
-}

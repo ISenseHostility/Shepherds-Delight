@@ -9,8 +9,8 @@ import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
+import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
-import mezz.jei.api.recipe.types.IRecipeType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.StringUtil;
 import tech.jarno.shepherdsdelight.ModContent;
@@ -21,7 +21,7 @@ import tech.jarno.shepherdsdelight.recipe.WeatheringRecipe;
 
 /** Food, then the weather it needs, then what it turns into. */
 class WeatheringCategory implements IRecipeCategory<WeatheringRecipe> {
-    static final IRecipeType<WeatheringRecipe> TYPE = IRecipeType.create(ShepherdsDelight.id("weathering"), WeatheringRecipe.class);
+    static final RecipeType<WeatheringRecipe> TYPE = RecipeType.create(ShepherdsDelight.MOD_ID, "weathering", WeatheringRecipe.class);
 
     private static final int WIDTH = 92;
     private static final int HEIGHT = 26;
@@ -44,7 +44,7 @@ class WeatheringCategory implements IRecipeCategory<WeatheringRecipe> {
     }
 
     @Override
-    public IRecipeType<WeatheringRecipe> getRecipeType() {
+    public RecipeType<WeatheringRecipe> getRecipeType() {
         return TYPE;
     }
 
@@ -71,7 +71,7 @@ class WeatheringCategory implements IRecipeCategory<WeatheringRecipe> {
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, WeatheringRecipe recipe, IFocusGroup focuses) {
         builder.addInputSlot(5, SLOT_Y).setStandardSlotBackground().addIngredients(recipe.ingredient());
-        builder.addOutputSlot(WIDTH - 21, SLOT_Y).setStandardSlotBackground().add(recipe.result().create());
+        builder.addOutputSlot(WIDTH - 21, SLOT_Y).setStandardSlotBackground().addItemStack(recipe.result());
     }
 
     @Override

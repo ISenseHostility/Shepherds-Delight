@@ -7,7 +7,9 @@
     "##"
   ],
   "key": {
-    "#": "shepherdsdelight:four_skies_pie_slice"
+    "#": {
+      "item": "shepherdsdelight:four_skies_pie_slice"
+    }
   },
   "result": {
     "id": "shepherdsdelight:four_skies_pie"

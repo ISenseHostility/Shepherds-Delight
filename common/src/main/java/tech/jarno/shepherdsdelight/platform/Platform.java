@@ -1,12 +1,9 @@
 package tech.jarno.shepherdsdelight.platform;
 
-import java.util.List;
 import java.util.ServiceLoader;
 import java.util.function.BiFunction;
-import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -19,5 +16,5 @@ public interface Platform {
 
     <T extends BlockEntity> BlockEntityType<T> blockEntityType(BiFunction<BlockPos, BlockState, T> factory, Block block);
 
-    CreativeModeTab.Builder creativeTab(Supplier<List<Item>> items);
+    CreativeModeTab.Builder creativeTab();
 }

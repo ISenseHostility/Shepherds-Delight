@@ -7,10 +7,18 @@
     "# #"
   ],
   "key": {
-    "/": "minecraft:stick",
-    "C": "minecraft:copper_ingot",
-    "M": "#shepherdsdelight:rack_meshes",
-    "#": "#minecraft:planks"
+    "/": {
+      "item": "minecraft:stick"
+    },
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "M": {
+      "tag": "shepherdsdelight:rack_meshes"
+    },
+    "#": {
+      "tag": "minecraft:planks"
+    }
   },
   "result": {
     "id": "shepherdsdelight:weather_rack"

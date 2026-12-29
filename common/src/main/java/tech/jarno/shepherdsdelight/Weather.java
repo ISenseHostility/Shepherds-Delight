@@ -8,7 +8,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.util.ByIdMap;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringRepresentable;
-import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -42,7 +41,7 @@ public enum Weather implements StringRepresentable {
         }
 
         if (level.isRaining()) {
-            Biome.Precipitation precipitation = level.getBiome(above).value().getPrecipitationAt(above, level.getSeaLevel());
+            Biome.Precipitation precipitation = level.getBiome(above).value().getPrecipitationAt(above);
             if (precipitation != Biome.Precipitation.NONE) {
                 boolean covered = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, above).getY() > above.getY();
                 if (covered) {
@@ -53,8 +52,7 @@ public enum Weather implements StringRepresentable {
         }
 
         // It never rains in deserts, so the sun keeps shining there even while it pours elsewhere.
-        float sunAngle = level.environmentAttributes().getValue(EnvironmentAttributes.SUN_ANGLE, above);
-        return Mth.cos(sunAngle * Mth.DEG_TO_RAD) > 0.0F ? SUN : null;
+        return Mth.cos(level.getTimeOfDay(1.0F) * Mth.TWO_PI) > 0.0F ? SUN : null;
     }
 
     public static Weather byName(String name) {

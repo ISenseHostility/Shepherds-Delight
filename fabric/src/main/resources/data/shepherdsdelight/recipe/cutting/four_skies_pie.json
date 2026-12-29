@@ -1,9 +1,13 @@
 {
   "type": "farmersdelight:cutting",
   "ingredients": [
-    "shepherdsdelight:four_skies_pie"
+    {
+      "item": "shepherdsdelight:four_skies_pie"
+    }
   ],
-  "tool": "#c:tools/knife",
+  "tool": {
+    "tag": "c:tools/knife"
+  },
   "result": [
     {
       "item": {

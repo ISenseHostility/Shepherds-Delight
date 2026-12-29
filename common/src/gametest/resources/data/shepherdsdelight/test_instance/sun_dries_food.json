@@ -1,9 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "shepherdsdelight:sun",
-  "function": "shepherdsdelight:sun_dries_food",
-  "structure": "shepherdsdelight:empty",
-  "max_ticks": 2800,
-  "required": true,
-  "sky_access": true
-}

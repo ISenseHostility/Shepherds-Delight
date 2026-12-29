@@ -1,7 +1,9 @@
 {
   "type": "shepherdsdelight:weathering",
   "weather": "sun",
-  "ingredient": "#shepherdsdelight:tomatoes",
+  "ingredient": {
+    "tag": "shepherdsdelight:tomatoes"
+  },
   "result": {
     "id": "shepherdsdelight:sun_dried_tomatoes"
   },

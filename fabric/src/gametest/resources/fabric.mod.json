@@ -6,11 +6,12 @@
   "description": "The game tests for Shepherd's Delight. Only used by the runGameTestServer task, never shipped.",
   "environment": "*",
   "entrypoints": {
-    "main": [
+    "fabric-gametest": [
       "tech.jarno.shepherdsdelight.fabric.gametest.FabricWeatherRackTests"
     ]
   },
   "depends": {
-    "shepherdsdelight": "*"
+    "shepherdsdelight": "*",
+    "fabric-gametest-api-v1": "*"
   }
 }
