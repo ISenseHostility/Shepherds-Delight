@@ -1,5 +1,10 @@
 # Changelog
 
+## Second release
+
+- ❄️ The Weather Rack follows the seasons of Serene Seasons. Winter snow used to count as rain in biomes where it normally rains.
+- 🌴 Jungles in the dry season and deserts in the wet season are right too: the rack does what you see falling.
+
 ## First release
 
 - 🌦️ The Weather Rack: leave food outside, and sunshine, rain, snow and lightning each turn it into something new.

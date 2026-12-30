@@ -114,6 +114,7 @@ Without Farmer's Delight, the pie gives two minutes of Absorption instead of Nou
 - **Farmer's Delight:** its Canvas makes a rack, its Pie Crust makes the pie, its Tomatoes dry in the sun, and its Cutting Board slices the pie.
 - **Other mods' tomatoes:** anything in the shared `#c:crops/tomato` tag (`#forge:crops/tomato` on Forge 1.20.1) can be dried.
 - **Weather and season mods:** the rack asks the game whether it rains, snows or is day at its spot. Mods that change those things change what your rack does.
+- **Serene Seasons:** the rack follows the seasons. When it snows on the plains in winter, berries freeze there, and in the dry season the sun shines in the jungle.
 - **JEI:** shows every weather recipe, on every loader except Forge for 26.x, which JEI doesn't support.
 
 Found a mod that doesn't get along? Please [open an issue](https://github.com/ISenseHostility/shepherds-delight/issues).

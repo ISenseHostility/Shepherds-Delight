@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests the finished jars on real servers, with the newest Farmer's Delight for each of them.
+"""Tests the finished jars on real servers, with the newest Farmer's Delight for each of them, and then with Serene Seasons too.
 
     python3 tools/test_jars.py --accept-eula                       every jar, on the oldest and the newest Minecraft it's for
     python3 tools/test_jars.py --accept-eula --only 26.4.1-fabric  a part, --list shows the names
@@ -440,6 +440,37 @@ class Test:
         self.check("a whole pie drops itself", whole == [f"{MOD}:four_skies_pie"], whole)
         self.check("a pie with a slice gone drops nothing", cut == [], cut)
 
+    def add_seasons(self):
+        """Installs Serene Seasons, for when the server starts again."""
+        mods = [modrinth(name, self.mc, self.loader) for name in ("serene-seasons", "glitchcore")]
+        if None in mods:
+            self.say("skips the seasons: there's no Serene Seasons for it")
+            return False
+        for mod in mods:
+            shutil.copy(mod, self.folder / "mods")
+        self.say("adds " + ", ".join(mod.name for mod in mods))
+        return True
+
+    def seasons(self):
+        """Serene Seasons changes what falls from the sky, but not what the biome says about it."""
+        for x, biome in ((-32, "jungle"), (32, "desert")):
+            self.must(f"fillbiome {x} {Y - 1} 16 {x + 15} {Y + 8} 32 minecraft:{biome}", "(?i)biome")
+        food = ["minecraft:dried_kelp", "minecraft:kelp", "minecraft:sweet_berries"]
+        rained, dried, snowed = ["raindrop_cake", *food[1:]], [food[0], food[0], food[2]], [*food[:2], "berry_snow_cone"]
+        self.weather("rain")
+        for season, places in (
+            ("mid_winter", [("it snows on plains in winter", 8, -8, snowed)]),
+            ("late_summer", [("it rains on plains in summer", 0, -8, rained), ("the sun shines in a jungle in the dry season", -24, 24, dried)]),
+            ("early_spring", [("it rains in a desert in the wet season", 40, 24, rained)]),
+        ):
+            self.must(f"season set {season}", "(?i)season")
+            for _, x, z, _ in places:
+                self.rack(x, z, *food)
+            self.pass_time(1500)
+            for what, x, z, expected in places:
+                self.expect(what, x, z, *expected)
+        self.weather("clear")
+
     def keep(self):
         """Builds what has to survive a restart, or a newer version of the mod."""
         self.rack(0, 5, "minecraft:beef", "minecraft:kelp", "minecraft:beef")
@@ -486,6 +517,7 @@ class Test:
             self.prepare()
             mods = self.folder / "mods"
             previous = self.jar(self.options.previous) if self.options.previous else None
+            seasons = False
             shutil.copy(previous or jar, mods)
             self.server.start()
             self.build()
@@ -499,8 +531,12 @@ class Test:
             if previous:
                 (mods / previous.name).unlink()
                 shutil.copy(jar, mods)
+            else:
+                seasons = self.add_seasons()
             self.server.start()
             self.survived("after an update" if previous else "after a restart")
+            if seasons:
+                self.seasons()
             self.server.stop()
             self.log()
         except Exception as error:  # One broken server shouldn't stop the others
