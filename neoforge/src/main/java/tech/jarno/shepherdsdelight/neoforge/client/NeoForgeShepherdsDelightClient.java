@@ -1,6 +1,7 @@
 package tech.jarno.shepherdsdelight.neoforge.client;
 
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
@@ -13,6 +14,7 @@ import tech.jarno.shepherdsdelight.client.ClientRecipes;
 public final class NeoForgeShepherdsDelightClient {
     public NeoForgeShepherdsDelightClient(IEventBus modBus) {
         NeoForgeRenderers.register(modBus);
-        NeoForge.EVENT_BUS.addListener((RecipesReceivedEvent event) -> ClientRecipes.set(event.getRecipeMap().byType(ModContent.WEATHERING.get())));
+        // JEI can build its pages during this same event, so the recipes have to be there before the other listeners run.
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (RecipesReceivedEvent event) -> ClientRecipes.set(event.getRecipeMap().byType(ModContent.WEATHERING.get())));
     }
 }

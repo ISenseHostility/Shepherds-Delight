@@ -11,6 +11,7 @@ import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 /** The four kinds of weather that can cook food on a Weather Rack. */
@@ -52,6 +53,10 @@ public enum Weather implements StringRepresentable {
             }
         }
 
+        // The End has sky light, but no sun.
+        if (level.dimensionType().skybox() != DimensionType.Skybox.OVERWORLD) {
+            return null;
+        }
         // It never rains in deserts, so the sun keeps shining there even while it pours elsewhere.
         float sunAngle = level.environmentAttributes().getValue(EnvironmentAttributes.SUN_ANGLE, above);
         return Mth.cos(sunAngle * Mth.DEG_TO_RAD) > 0.0F ? SUN : null;
