@@ -503,7 +503,9 @@ class Test:
         text = text.replace(str(ROOT), "")  # The folder of the project can have the name of the mod in it
         for line in text.splitlines() + ["["]:
             if line.startswith("["):
-                if re.search(r"(?i)shepherd", entry) and re.search(r"[/ \[](WARN|ERROR|FATAL)\b", entry.split("\n")[0]):
+                # NeoForge tells about every mod that got an update
+                if re.search(r"(?i)shepherd", entry) and re.search(r"[/ \[](WARN|ERROR|FATAL)\b", entry.split("\n")[0]) \
+                        and "mods have version differences" not in entry:
                     found.append(entry[:600])
                 entry = line
             else:
