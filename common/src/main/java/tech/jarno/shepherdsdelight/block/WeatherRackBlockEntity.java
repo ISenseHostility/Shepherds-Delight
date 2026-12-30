@@ -105,14 +105,17 @@ public class WeatherRackBlockEntity extends BlockEntity implements Clearable, Ga
             return this.source;
         }
 
+        /** Minecraft 1.20.1 measures from the middle of the rack to the exact spot of the strike, so this has to be a bit more. */
         @Override
         public int getListenerRadius() {
-            return LIGHTNING_RADIUS;
+            return LIGHTNING_RADIUS + 1;
         }
 
         @Override
         public boolean handleGameEvent(ServerLevel level, GameEvent event, GameEvent.Context context, Vec3 at) {
-            return event == GameEvent.LIGHTNING_STRIKE && onLightningStrike(level);
+            return event == GameEvent.LIGHTNING_STRIKE
+                    && BlockPos.containing(at).distSqr(WeatherRackBlockEntity.this.worldPosition) <= LIGHTNING_RADIUS * LIGHTNING_RADIUS
+                    && onLightningStrike(level);
         }
     }
 
