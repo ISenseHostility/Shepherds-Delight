@@ -443,7 +443,7 @@ class Test:
     def add_seasons(self):
         """Installs Serene Seasons, for when the server starts again."""
         mods = [modrinth(name, self.mc, self.loader) for name in ("serene-seasons", "glitchcore")]
-        if None in mods:
+        if None in mods or self.name == "1.20.1-neoforge":  # Serene Seasons needs Forge 47.3, and this NeoForge is a fork of 47.1
             self.say("skips the seasons: there's no Serene Seasons for it")
             return False
         for mod in mods:
