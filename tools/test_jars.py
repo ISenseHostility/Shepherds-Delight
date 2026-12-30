@@ -500,6 +500,7 @@ class Test:
         """Every warning or error with the name of the mod in it, or in the stack trace below it."""
         found, entry = [], ""
         text = (self.folder / "console.log").read_text(encoding="utf-8", errors="replace")
+        text = text.replace(str(ROOT), "")  # The folder of the project can have the name of the mod in it
         for line in text.splitlines() + ["["]:
             if line.startswith("["):
                 if re.search(r"(?i)shepherd", entry) and re.search(r"[/ \[](WARN|ERROR|FATAL)\b", entry.split("\n")[0]):
