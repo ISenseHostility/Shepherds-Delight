@@ -7,6 +7,7 @@ import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.Heightmap;
+import tech.jarno.shepherdsdelight.compat.SereneSeasons;
 
 /** The four kinds of weather that can cook food on a Weather Rack. */
 public enum Weather implements StringRepresentable {
@@ -34,7 +35,7 @@ public enum Weather implements StringRepresentable {
         }
 
         if (level.isRaining()) {
-            Biome.Precipitation precipitation = level.getBiome(above).value().getPrecipitationAt(above);
+            Biome.Precipitation precipitation = SereneSeasons.precipitationAt(level, above);
             if (precipitation != Biome.Precipitation.NONE) {
                 boolean covered = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, above).getY() > above.getY();
                 if (covered) {
