@@ -95,6 +95,8 @@ jobs:
     name: build ${{ matrix.minecraft }}
     runs-on: ubuntu-latest
     strategy:
+      # Forge's download server fails now and then. The other builds go on, so "Re-run failed jobs" only repeats that one.
+      fail-fast: false
       matrix:
         include: ${{ fromJson(needs.plan.outputs.builds) }}
     steps:
