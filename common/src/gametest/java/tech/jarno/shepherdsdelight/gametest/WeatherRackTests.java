@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -12,6 +13,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.Container;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffect;
@@ -28,7 +30,11 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HopperBlock;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.phys.Vec3;
 import tech.jarno.shepherdsdelight.ModContent;
 import tech.jarno.shepherdsdelight.ShepherdsDelight;
@@ -73,6 +79,9 @@ public final class WeatherRackTests {
             new TestCase("progress_pauses_in_other_weather", Sky.CHANGING, 4000, WeatherRackTests::progressPausesInOtherWeather),
             new TestCase("lightning_cooks_nearby_racks", Sky.LIGHTNING, 100, WeatherRackTests::lightningCooksNearbyRacks),
             new TestCase("right_clicking_places_and_collects", Sky.LIGHTNING, 100, WeatherRackTests::rightClickingPlacesAndCollects),
+            new TestCase("hoppers_fill_and_empty_the_rack", Sky.LIGHTNING, 300, WeatherRackTests::hoppersFillAndEmptyTheRack),
+            new TestCase("food_that_does_not_fit_in_a_hopper_stays_done", Sky.SUN, 1600, WeatherRackTests::foodThatDoesNotFitInAHopperStaysDone),
+            new TestCase("comparators_count_what_is_done", Sky.LIGHTNING, 100, WeatherRackTests::comparatorsCountWhatIsDone),
             new TestCase("only_weatherable_items_fit", Sky.LIGHTNING, 100, WeatherRackTests::onlyWeatherableItemsFit),
             new TestCase("breaking_drops_the_rack_and_its_food", Sky.LIGHTNING, 100, WeatherRackTests::breakingDropsTheRackAndItsFood),
             new TestCase("progress_survives_saving", Sky.SUN, 1600, WeatherRackTests::progressSurvivesSaving),
@@ -179,15 +188,20 @@ public final class WeatherRackTests {
         WeatherRackBlockEntity far = rack(helper, new BlockPos(7, 1, 1), Biomes.PLAINS, Items.BEEF);
         WeatherRackBlockEntity roofed = rack(helper, covered, Biomes.PLAINS, Items.BEEF);
         helper.setBlock(covered.above(2), Blocks.STONE);
+        BlockPos greenhouse = new BlockPos(3, 1, 3);
+        WeatherRackBlockEntity glazed = rack(helper, greenhouse, Biomes.PLAINS, Items.BEEF);
+        helper.setBlock(greenhouse.above(2), Blocks.GLASS);
         helper.setBlock(rod, BuiltInRegistries.BLOCK.get(new ResourceLocation("lightning_rod")));
 
         Vec3 strike = Vec3.atBottomCenterOf(helper.absolutePos(rod.above()));
-        run(helper, String.format(Locale.ROOT, "summon lightning_bolt %.1f %.1f %.1f", strike.x, strike.y, strike.z));
+        // The game works out the light on another thread, so the roof needs a moment before it's dark below
+        helper.runAtTickTime(20, () -> run(helper, String.format(Locale.ROOT, "summon lightning_bolt %.1f %.1f %.1f", strike.x, strike.y, strike.z)));
 
-        helper.runAtTickTime(40, () -> {
+        helper.runAtTickTime(60, () -> {
             assertSlots(helper, near, ModContent.THUNDER_STEAK.get(), ModContent.ZAPPED_POTATO.get(), Items.KELP);
             assertSlots(helper, far, Items.BEEF);
             assertSlots(helper, roofed, Items.BEEF);
+            assertSlots(helper, glazed, ModContent.THUNDER_STEAK.get());
             helper.assertBlockPresent(ModContent.WEATHER_RACK.get(), new BlockPos(4, 1, 1));
             helper.succeed();
         });
@@ -243,6 +257,100 @@ public final class WeatherRackTests {
         helper.assertItemEntityCountIs(Items.POTATO, CENTER, 2, 1);
         helper.assertItemEntityCountIs(ModContent.WEATHER_RACK_ITEM.get(), CENTER, 2, 1);
         helper.succeed();
+    }
+
+    // --- Hoppers and comparators ---
+
+    private static void hoppersFillAndEmptyTheRack(GameTestHelper helper) {
+        WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.PLAINS);
+        helper.setBlock(CENTER.below(), Blocks.HOPPER);
+        helper.setBlock(CENTER.west(), Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.EAST));
+        Container out = (HopperBlockEntity) helper.getBlockEntity(CENTER.below());
+        Container in = (HopperBlockEntity) helper.getBlockEntity(CENTER.west());
+        in.setItem(0, new ItemStack(Items.DIAMOND));
+        in.setItem(1, new ItemStack(Items.BEEF, 6));
+        helper.runAtTickTime(80, () -> {
+            // One piece on each spot, nothing that isn't food, and nothing leaves the rack before it's done.
+            assertSlots(helper, rack, Items.BEEF, Items.BEEF, Items.BEEF, Items.BEEF);
+            helper.assertTrue(rack.getItem(0).getCount() == 1 && rack.getItem(3).getCount() == 1, "Every spot should have one piece of food");
+            assertEqual(helper, in.countItem(Items.BEEF), 2, "beef that waits for room");
+            assertEqual(helper, in.countItem(Items.DIAMOND), 1, "diamonds that stay in the hopper");
+            helper.assertTrue(out.isEmpty(), "Raw beef should stay on the rack");
+            rack.onLightningStrike(helper.getLevel());
+        });
+        helper.runAtTickTime(200, () -> {
+            assertEqual(helper, out.countItem(ModContent.THUNDER_STEAK.get()), 4, "steaks in the hopper below");
+            assertEqual(helper, out.countItem(Items.BEEF), 0, "raw beef in the hopper below");
+            assertSlots(helper, rack, Items.BEEF, Items.BEEF, Items.AIR, Items.AIR);
+            helper.assertTrue(rack.isWeathering(0, Weather.SUN), "Sun should affect beef from a hopper");
+            helper.assertTrue(in.countItem(Items.BEEF) == 0 && in.countItem(Items.DIAMOND) == 1, "Only the diamond should be left");
+            helper.succeed();
+        });
+    }
+
+    private static void foodThatDoesNotFitInAHopperStaysDone(GameTestHelper helper) {
+        WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.PLAINS, Items.KELP);
+        helper.setBlock(CENTER.below(), Blocks.HOPPER);
+        Container hopper = (HopperBlockEntity) helper.getBlockEntity(CENTER.below());
+        for (int i = 0; i < hopper.getContainerSize(); i++) {
+            hopper.setItem(i, new ItemStack(Items.DIAMOND));
+        }
+        helper.runAtTickTime(1400, () -> {
+            assertSlots(helper, rack, Items.DRIED_KELP);
+            // Pipes of other mods take food to see whether they can, and put it back.
+            Container container = (Container) rack;
+            ItemStack before = container.getItem(0);
+            ItemStack copy = before.copy();
+            container.setItem(0, copy);
+            copy.shrink(1);
+            container.setItem(0, copy);
+            helper.assertTrue(rack.isEmpty(), "The rack should be empty for a moment");
+            container.setItem(0, before);
+            ItemStack removed = container.removeItem(0, 1);
+            helper.assertTrue(rack.isEmpty() && removed.is(Items.DRIED_KELP), "The dried kelp should come off");
+            container.setItem(0, removed);
+            assertSlots(helper, rack, Items.DRIED_KELP);
+            hopper.setItem(4, ItemStack.EMPTY);
+        });
+        helper.runAtTickTime(1450, () -> {
+            helper.assertTrue(rack.isEmpty() && hopper.getItem(4).is(Items.DRIED_KELP), "The hopper should take the dried kelp once it has room");
+            // Dried kelp from a hopper isn't done: it waits for the rain.
+            ((Container) rack).setItem(0, hopper.removeItem(4, 1));
+        });
+        helper.runAtTickTime(1500, () -> {
+            assertSlots(helper, rack, Items.DRIED_KELP);
+            helper.succeed();
+        });
+    }
+
+    private static void comparatorsCountWhatIsDone(GameTestHelper helper) {
+        WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.PLAINS, Items.BEEF, Items.KELP, Items.POTATO);
+        BlockPos pos = CENTER.east(2);
+        helper.setBlock(CENTER.east(), Blocks.STONE); // Comparators also look through a block
+        helper.setBlock(pos.below(), Blocks.STONE);
+        helper.setBlock(pos, Blocks.COMPARATOR.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.WEST));
+        ComparatorBlockEntity comparator = (ComparatorBlockEntity) helper.getBlockEntity(pos);
+        helper.runAtTickTime(10, () -> {
+            assertEqual(helper, comparator.getOutputSignal(), 0, "signal of food that is not done");
+            rack.onLightningStrike(helper.getLevel());
+        });
+        helper.runAtTickTime(20, () -> {
+            assertEqual(helper, comparator.getOutputSignal(), 2, "signal of two pieces that are done");
+            rack.collect();
+        });
+        helper.runAtTickTime(30, () -> {
+            assertEqual(helper, comparator.getOutputSignal(), 0, "signal after taking them");
+            rack.place(new ItemStack(Items.BEEF));
+            rack.onLightningStrike(helper.getLevel());
+        });
+        helper.runAtTickTime(40, () -> {
+            assertEqual(helper, comparator.getOutputSignal(), 1, "signal of one piece that is done");
+            helper.setBlock(CENTER, Blocks.AIR);
+        });
+        helper.runAtTickTime(50, () -> {
+            assertEqual(helper, comparator.getOutputSignal(), 0, "signal without a rack");
+            helper.succeed();
+        });
     }
 
     // --- Saving and syncing ---
