@@ -34,6 +34,7 @@ There's no fuel, no menu and nothing to stir. All you need to know is **what the
 - **⏸️ Nothing spoils:** if the weather turns, your food waits. It carries on when the right weather comes back.
 - **⚡ Catch the lightning:** a Trident with Channeling or a Lightning Rod brings the thunder to your rack.
 - **✨ See what's going on:** food that's being weathered glitters, splashes or snows, and a chime tells you it's done.
+- **🪣 Works with Hoppers:** a Hopper puts food on the rack and takes off what's done, and a Comparator tells you how many pieces are ready.
 - **📖 JEI support:** look up any food in [JEI](https://www.curseforge.com/minecraft/mc-mods/jei) to see its ingredient, its weather and how long it takes.
 - **🧩 Made for modpacks:** weather recipes are plain datapack files, so you can add your own.
 - **🌐 Multi-loader:** Fabric, Forge and NeoForge, on Minecraft 1.20.1, 1.21.1 and 26.x, all of them **LTS** versions.
@@ -54,7 +55,7 @@ There's no fuel, no menu and nothing to stir. All you need to know is **what the
 | <img src="branding/weather/sun.png" alt="" width="32" height="32"> **Sunshine** | By day, when it isn't raining | Glass lets the sun through, so a greenhouse works. In a desert it's sunny even while it rains elsewhere |
 | <img src="branding/weather/rain.png" alt="" width="32" height="32"> **Rain** | Day and night | Not under glass, and not in deserts |
 | <img src="branding/weather/snow.png" alt="" width="32" height="32"> **Snow** | Day and night | It snows when it rains elsewhere: in cold biomes, or high up in the mountains |
-| <img src="branding/weather/lightning.png" alt="" width="32" height="32"> **Lightning** | When it strikes within **4 blocks** of the rack | Instant. A Lightning Rod next to the rack helps, a Trident with Channeling does it on command |
+| <img src="branding/weather/lightning.png" alt="" width="32" height="32"> **Lightning** | When it strikes within **4 blocks** of the rack | Instant. Works through glass. A Lightning Rod next to the rack helps, a Trident with Channeling does it on command |
 
 <a name="foods"></a>
 <img src="branding/headers/foods.gif" alt="Foods" width="100%">
@@ -170,7 +171,12 @@ For the lightning foods, yes. Put a Lightning Rod within four blocks of the rack
 Only while the chunk is loaded. Your food doesn't spoil in the meantime.
 
 **Can I put a roof over it?**
-A glass one, but then you only get sunshine.
+A glass one. Sunshine and lightning still get to your food, rain and snow don't.
+
+**Can I automate it?**
+Yes, with Hoppers. One that points at the rack puts food on it, and only food that some kind of weather does something to. One below the rack takes off everything that's done, and leaves the rest until it is. It takes Dried Kelp too, before the rain can get to it. For Raindrop Cakes, put Dried Kelp on the rack yourself or with a Hopper: that stays until it's a cake.
+
+A Comparator next to the rack gives a signal of 1 for every piece that's done, so 4 means that everything is.
 
 **Can I add it to an existing world?**
 Yes. It adds no world generation, so nothing you already have changes.
@@ -200,7 +206,7 @@ cd shepherds-delight && ./gradlew build -Pmc=26.4
 
 **Version-specific code:** where Minecraft changed something the mod uses, a project has `src/before_<version>` and `src/from_<version>` folders next to `src/main`, and the build adds the ones that match the target. The boundaries are listed in `buildSrc/src/main/groovy/multiloader-common.gradle`.
 
-**Tests:** the rack, every kind of weather and the pie are covered by GameTests, Minecraft's built-in automated tests. The task starts a server for one loader, runs every test and stops:
+**Tests:** the rack, every kind of weather, hoppers and the pie are covered by GameTests, Minecraft's built-in automated tests. The task starts a server for one loader, runs every test and stops:
 
 ```bash
 ./gradlew :fabric:runGameTestServer -Pmc=26.4
