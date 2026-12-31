@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "shepherdsdelight:sun",
+  "function": "shepherdsdelight:food_that_does_not_fit_in_a_hopper_stays_done",
+  "structure": "shepherdsdelight:empty",
+  "max_ticks": 1600,
+  "required": true,
+  "sky_access": true
+}

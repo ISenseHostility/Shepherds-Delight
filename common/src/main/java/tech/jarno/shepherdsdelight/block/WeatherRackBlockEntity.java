@@ -1,18 +1,22 @@
 package tech.jarno.shepherdsdelight.block;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
-import net.minecraft.core.NonNullList;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.Clearable;
-import net.minecraft.world.Containers;
+import net.minecraft.world.Container;
+import net.minecraft.world.WorldlyContainer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,14 +32,18 @@ import tech.jarno.shepherdsdelight.Weather;
 import tech.jarno.shepherdsdelight.recipe.WeatheringRecipe;
 
 /** Holds up to four pieces of food and turns them into something else when the right weather hits them. */
-public class WeatherRackBlockEntity extends SyncedBlockEntity implements Clearable, GameEventListener.Provider<WeatherRackBlockEntity.LightningListener> {
+public class WeatherRackBlockEntity extends SyncedBlockEntity implements WorldlyContainer, GameEventListener.Provider<WeatherRackBlockEntity.LightningListener> {
     public static final int SLOTS = 4;
     /** Lightning this close cooks the food on the rack. */
     public static final int LIGHTNING_RADIUS = 4;
     /** The weather is checked once a second, not every tick. */
     private static final int CHECK_INTERVAL = 20;
+    private static final int[] ALL_SLOTS = {0, 1, 2, 3};
 
     private final Slot[] slots = new Slot[SLOTS];
+    /** What hoppers and pipes took this tick, because some of them put it back if they turn out to have no room. */
+    private final Slot[] taken = new Slot[SLOTS];
+    private long takenAt;
     private final LightningListener lightningListener = new LightningListener();
 
     public WeatherRackBlockEntity(BlockPos pos, BlockState state) {
@@ -45,12 +53,19 @@ public class WeatherRackBlockEntity extends SyncedBlockEntity implements Clearab
 
     private static class Slot {
         private ItemStack stack = ItemStack.EMPTY;
+        /** What's in the stack. Pipes may empty the stack itself, and then this still knows. */
+        private Item item = Items.AIR;
         /** The weather that {@link #progress} was made in. Progress pauses in other weather. */
         private Weather weather;
         private int progress;
         private boolean finished;
         /** One bit for each {@link Weather} that does something to this food. The client shows particles by it. */
         private byte affectedBy;
+
+        private void hold(ItemStack stack) {
+            this.stack = stack;
+            this.item = stack.getItem();
+        }
     }
 
     /** Where the food in a slot lies, relative to the block's corner. */
@@ -141,7 +156,7 @@ public class WeatherRackBlockEntity extends SyncedBlockEntity implements Clearab
     }
 
     private static void finish(ServerLevel level, Slot slot, WeatheringRecipe recipe) {
-        slot.stack = recipe.result().create();
+        slot.hold(recipe.result().create());
         slot.weather = null;
         slot.progress = 0;
         slot.finished = true;
@@ -173,7 +188,7 @@ public class WeatherRackBlockEntity extends SyncedBlockEntity implements Clearab
         for (int i = 0; i < SLOTS; i++) {
             if (this.slots[i].stack.isEmpty()) {
                 this.slots[i] = new Slot();
-                this.slots[i].stack = stack;
+                this.slots[i].hold(stack);
                 this.slots[i].affectedBy = WeatheringRecipe.affectedBy(level, stack);
                 sync();
                 return;
@@ -200,10 +215,12 @@ public class WeatherRackBlockEntity extends SyncedBlockEntity implements Clearab
         return taken;
     }
 
+    @Override
     public ItemStack getItem(int slot) {
         return this.slots[slot].stack;
     }
 
+    @Override
     public boolean isEmpty() {
         for (Slot slot : this.slots) {
             if (!slot.stack.isEmpty()) {
@@ -225,16 +242,103 @@ public class WeatherRackBlockEntity extends SyncedBlockEntity implements Clearab
         }
     }
 
-    /** Called when the rack is broken or replaced. */
-    @Override
-    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
-        super.preRemoveSideEffects(pos, state);
-        NonNullList<ItemStack> food = NonNullList.create();
+    /** How many pieces are done, for comparators. */
+    public int countFinished() {
+        int finished = 0;
         for (Slot slot : this.slots) {
-            food.add(slot.stack);
+            if (slot.finished) {
+                finished++;
+            }
         }
-        Containers.dropContents(this.level, pos, food);
-        clearSlots();
+        return finished;
+    }
+
+    // --- Hoppers ---
+
+    @Override
+    public int getContainerSize() {
+        return SLOTS;
+    }
+
+    @Override
+    public int getMaxStackSize() {
+        return 1;
+    }
+
+    @Override
+    public int[] getSlotsForFace(Direction side) {
+        return ALL_SLOTS;
+    }
+
+    @Override
+    public boolean canPlaceItem(int slot, ItemStack stack) {
+        return this.level instanceof ServerLevel serverLevel && this.slots[slot].stack.isEmpty() && WeatheringRecipe.affectedBy(serverLevel, stack) != 0;
+    }
+
+    @Override
+    public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction side) {
+        return canPlaceItem(slot, stack);
+    }
+
+    /** Food that isn't done yet stays on the rack. */
+    @Override
+    public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction side) {
+        return this.slots[slot].finished;
+    }
+
+    /** A hopper without room would otherwise take the food and put it back every tick. */
+    @Override
+    public boolean canTakeItem(Container target, int slot, ItemStack stack) {
+        return target.hasAnyMatching(held -> held.isEmpty() || held.getCount() < held.getMaxStackSize() && ItemStack.isSameItemSameComponents(held, stack));
+    }
+
+    @Override
+    public ItemStack removeItem(int slot, int count) {
+        ItemStack stack = this.slots[slot].stack;
+        ItemStack removed = stack.split(count);
+        setItem(slot, stack);
+        return removed;
+    }
+
+    @Override
+    public ItemStack removeItemNoUpdate(int slot) {
+        ItemStack stack = this.slots[slot].stack;
+        this.slots[slot] = new Slot();
+        return stack;
+    }
+
+    @Override
+    public void setItem(int slot, ItemStack stack) {
+        long now = this.level == null ? 0 : this.level.getGameTime();
+        if (now != this.takenAt) {
+            Arrays.fill(this.taken, null);
+            this.takenAt = now;
+        }
+        Slot old = this.slots[slot];
+        if (stack.isEmpty()) {
+            if (old.finished) {
+                this.taken[slot] = old;
+            }
+            this.slots[slot] = new Slot();
+        } else {
+            if (stack.getCount() > getMaxStackSize()) {
+                stack.setCount(getMaxStackSize());
+            }
+            Slot before = old.stack.isEmpty() && this.taken[slot] != null ? this.taken[slot] : old;
+            Slot placed = before.item == stack.getItem() ? before : new Slot();
+            placed.hold(stack);
+            if (this.level instanceof ServerLevel serverLevel) {
+                placed.affectedBy = WeatheringRecipe.affectedBy(serverLevel, stack);
+            }
+            this.slots[slot] = placed;
+            this.taken[slot] = null;
+        }
+        sync();
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return Container.stillValidBlockEntity(this, player);
     }
 
     // --- Saving and syncing ---
@@ -277,7 +381,7 @@ public class WeatherRackBlockEntity extends SyncedBlockEntity implements Clearab
                 continue;
             }
             Slot slot = this.slots[index];
-            slot.stack = saved.read("Item", ItemStack.CODEC).orElse(ItemStack.EMPTY);
+            slot.hold(saved.read("Item", ItemStack.CODEC).orElse(ItemStack.EMPTY));
             slot.weather = Weather.byName(saved.getStringOr("Weather", ""));
             slot.progress = saved.getIntOr("Progress", 0);
             slot.finished = saved.getBooleanOr("Finished", false);

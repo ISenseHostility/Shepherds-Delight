@@ -388,19 +388,43 @@ class Test:
         self.rack(0, 0, *sun)
         self.rack(3, 0, "minecraft:wet_sponge")
         self.rack(20, 20, "minecraft:sweet_berries", "minecraft:glow_berries")
+        self.hoppers()
         self.expect("a wet sponge dries with the recipe from the README", 3, 0, "minecraft:sponge", ticks=640)
         self.expect("kelp, beef and tomatoes dry in the sun", 0, 0, *dried, ticks=1840)
+        self.hoppers_done()
         self.weather("rain")
         self.expect("dried kelp becomes a Raindrop Cake in the rain", 0, 0, "raindrop_cake", *dried[1:], ticks=1500)
         self.expect("berries become snow cones in a snowy biome", 20, 20, "berry_snow_cone", "berry_snow_cone")
         self.weather("clear")
 
+    def hoppers(self):
+        """One rack between two hoppers, and one next to a comparator."""
+        self.rack(12, -10)
+        self.must(f"setblock 12 {Y - 1} -10 hopper", "Changed")
+        self.must(f"setblock 11 {Y} -10 hopper[facing=east]{{Items:[{{Slot:0b,{self.item('minecraft:kelp', 6)[1:]}]}}", "Changed")
+        self.rack(16, -10, "minecraft:kelp", "minecraft:kelp", "minecraft:beef")
+        self.must(f"setblock 17 {Y} -10 comparator[facing=west]", "Changed")
+        self.expect("a hopper puts four pieces on a rack", 12, -10, *["minecraft:kelp"] * 4, ticks=100)
+
+    def hoppers_done(self):
+        """Six pieces of kelp don't fit at once, so the last two dry after the first four."""
+        self.pass_time(300)
+        self.expect("the rack is empty after the hopper took everything", 12, -10)
+        items = self.run(f"data get block 12 {Y - 1} -10 Items")
+        self.check("a hopper takes all the food that's done", re.search(r"minecraft:dried_kelp", items) is not None
+                   and re.search(r"(?i)count: 6", items) is not None and '"minecraft:kelp"' not in items, items)
+        signal = self.run(f"data get block 17 {Y} -10 OutputSignal")
+        self.check("a comparator counts the food that's done", signal.rstrip().endswith(": 3"), signal)
+
     def lightning(self):
         food = ["minecraft:beef", "minecraft:potato"]
         for x in (-20 + 4, -20 - 5):
             self.rack(x, 0, *food)
+        self.rack(-20, 3, *food)
+        self.must(f"setblock -20 {Y + 2} 3 glass", "Changed")
         self.must(f"summon lightning_bolt -19.5 {Y} 0.5", "(?i)summoned")
         self.expect("a bolt cooks beef and potatoes 4 blocks away", -16, 0, "thunder_steak", "zapped_potato")
+        self.expect("a bolt cooks them under glass too", -20, 3, "thunder_steak", "zapped_potato")
         self.pass_time(40)
         self.check("a bolt doesn't cook anything 5 blocks away", self.food(-25, 0) == food, self.food(-25, 0))
 

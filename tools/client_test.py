@@ -364,6 +364,7 @@ class Test(test_jars.Test):
         before = a.screen.picture()
         a.screen.click(3)
         self.wait("the crafting table opens", lambda: difference(before, a.screen.picture(), (464, 194, 816, 526)) > 25, required=True)
+        time.sleep(2)  # A busy machine can miss a click right after the window opens
         for i, cells in enumerate(((0, 1, 2), (3, 5), (4,), (6, 8))):
             a.slot(16 + 18 * i, 150)
             a.screen.click(1)
@@ -411,6 +412,24 @@ class Test(test_jars.Test):
         self.wait("an empty hand collects everything that's done", lambda: self.food(0, 0) == [] and self.count(a, f"{MOD}:thunder_steak") == 3)
         self.wait("a second player sees the food disappear", lambda: difference(empty, b.screen.picture(), rack) < 2)
         self.shoot(b, "second-player-4-taken")
+        self.hoppers(b, rack)
+
+    def hoppers(self, b, rack):
+        """Food that hoppers move has to show up and disappear in the game too."""
+        self.run(f"setblock 0 {Y - 1} 0 hopper")
+        self.run(f"setblock -1 {Y} 0 hopper[facing=east]")
+        time.sleep(2)
+        empty = self.shoot(b, "second-player-5-hoppers")
+        self.run(f"item replace block -1 {Y} 0 container.0 with minecraft:beef 4")
+        self.wait("a hopper fills the rack", lambda: self.food(0, 0) == ["minecraft:beef"] * 4)
+        self.wait("a second player sees the food from the hopper", lambda: difference(empty, b.screen.picture(), rack) > 4)
+        self.shoot(b, "second-player-6-hopper-food")
+        self.run(f"summon lightning_bolt 0.5 {Y} -2.5")
+        self.wait("a hopper takes the steaks", lambda: self.food(0, 0) == [] and "thunder_steak" in self.run(f"data get block 0 {Y - 1} 0 Items"))
+        self.wait("a second player sees the steaks go", lambda: difference(empty, b.screen.picture(), rack) < 2)
+        self.shoot(b, "second-player-7-hopper-took")
+        self.run(f"setblock -1 {Y} 0 air")
+        self.run(f"setblock 0 {Y - 1} 0 grass_block")
 
     def level(self, player):
         found = re.search(r"data: (\d+)", self.run(f"data get entity {player.name} foodLevel"))

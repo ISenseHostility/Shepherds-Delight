@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "shepherdsdelight:lightning",
+  "function": "shepherdsdelight:hoppers_fill_and_empty_the_rack",
+  "structure": "shepherdsdelight:empty",
+  "max_ticks": 300,
+  "required": true,
+  "sky_access": true
+}
