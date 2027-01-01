@@ -1,0 +1,16 @@
+{
+  "type": "shepherdsdelight:weathering",
+  "weather": "sun",
+  "ingredient": [
+    {
+      "item": "minecraft:cod"
+    },
+    {
+      "item": "minecraft:salmon"
+    }
+  ],
+  "result": {
+    "id": "shepherdsdelight:dried_fish"
+  },
+  "time": 2400
+}
