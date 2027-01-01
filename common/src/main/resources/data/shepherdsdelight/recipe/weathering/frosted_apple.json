@@ -1,0 +1,9 @@
+{
+  "type": "shepherdsdelight:weathering",
+  "weather": "snow",
+  "ingredient": "minecraft:apple",
+  "result": {
+    "id": "shepherdsdelight:frosted_apple"
+  },
+  "time": 1200
+}

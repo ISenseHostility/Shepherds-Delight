@@ -39,8 +39,9 @@ TARGETS = {f"{mc}-{loader}": (mc, loader, loader) for mc in LABELS for loader in
            if (mc, loader) != ("1.20.1", "neoforge")}
 TARGETS["1.20.1-neoforge"] = ("1.20.1", "forge", "neoforge")  # NeoForge for 1.20.1 runs the Forge jar
 
-FOODS = ["sun_dried_tomatoes", "jerky", "raindrop_cake", "berry_snow_cone", "thunder_steak", "zapped_potato", "four_skies_pie",
-         "four_skies_pie_slice", "weather_rack"]
+# Every item of the mod, in the order of the creative tab
+FOODS = ["weather_rack", "sun_dried_tomatoes", "jerky", "raindrop_cake", "berry_snow_cone", "thunder_steak", "zapped_potato",
+         "four_skies_pie", "four_skies_pie_slice", "dried_fish", "frosted_apple", "thunder_toast"]
 Y = -60  # The first free layer of a flat world
 
 print_lock = threading.Lock()
@@ -263,7 +264,10 @@ class Test:
             raise RuntimeError(f"Expected one {pattern}, found {len(jars)}")
         with zipfile.ZipFile(jars[0]) as archive:
             tests = [name for name in archive.namelist() if "gametest" in name.lower() or "test_instance" in name]
+            names = json.loads(archive.read(f"assets/{MOD}/lang/en_us.json"))
         self.check("the jar has no tests in it", not tests, tests)
+        # An older release has fewer foods
+        self.foods = [food for food in FOODS if {f"item.{MOD}.{food}", f"block.{MOD}.{food}"} & names.keys()]
         return jars[0]
 
     # Commands
@@ -385,16 +389,18 @@ class Test:
         if self.farmers_delight:
             sun.append("farmersdelight:tomato")
             dried.append("sun_dried_tomatoes")
+        sun.append("minecraft:cod")
+        dried.append("dried_fish")
         self.rack(0, 0, *sun)
         self.rack(3, 0, "minecraft:wet_sponge")
-        self.rack(20, 20, "minecraft:sweet_berries", "minecraft:glow_berries")
+        self.rack(20, 20, "minecraft:sweet_berries", "minecraft:glow_berries", "minecraft:apple")
         self.hoppers()
         self.expect("a wet sponge dries with the recipe from the README", 3, 0, "minecraft:sponge", ticks=640)
-        self.expect("kelp, beef and tomatoes dry in the sun", 0, 0, *dried, ticks=1840)
+        self.expect("kelp, beef, tomatoes and cod dry in the sun", 0, 0, *dried, ticks=1840)
         self.hoppers_done()
         self.weather("rain")
         self.expect("dried kelp becomes a Raindrop Cake in the rain", 0, 0, "raindrop_cake", *dried[1:], ticks=1500)
-        self.expect("berries become snow cones in a snowy biome", 20, 20, "berry_snow_cone", "berry_snow_cone")
+        self.expect("berries become snow cones and an apple freezes in a snowy biome", 20, 20, "berry_snow_cone", "berry_snow_cone", "frosted_apple")
         self.weather("clear")
 
     def hoppers(self):
@@ -417,14 +423,15 @@ class Test:
         self.check("a comparator counts the food that's done", signal.rstrip().endswith(": 3"), signal)
 
     def lightning(self):
-        food = ["minecraft:beef", "minecraft:potato"]
+        food = ["minecraft:beef", "minecraft:potato", "minecraft:bread"]
+        cooked = ["thunder_steak", "zapped_potato", "thunder_toast"]
         for x in (-20 + 4, -20 - 5):
             self.rack(x, 0, *food)
         self.rack(-20, 3, *food)
         self.must(f"setblock -20 {Y + 2} 3 glass", "Changed")
         self.must(f"summon lightning_bolt -19.5 {Y} 0.5", "(?i)summoned")
-        self.expect("a bolt cooks beef and potatoes 4 blocks away", -16, 0, "thunder_steak", "zapped_potato")
-        self.expect("a bolt cooks them under glass too", -20, 3, "thunder_steak", "zapped_potato")
+        self.expect("a bolt cooks beef, potatoes and bread 4 blocks away", -16, 0, *cooked)
+        self.expect("a bolt cooks them under glass too", -20, 3, *cooked)
         self.pass_time(40)
         self.check("a bolt doesn't cook anything 5 blocks away", self.food(-25, 0) == food, self.food(-25, 0))
 
@@ -502,9 +509,9 @@ class Test:
         self.must("time set 18000", "(?i)set")  # The progress stops at night
         self.pass_time(40)
         self.must(f"setblock 5 {Y} 5 {MOD}:four_skies_pie[bites=2]", "Changed")
-        chest = ",".join(f"{{Slot:{i}b,{self.item(name, 3)[1:]}" for i, name in enumerate(FOODS))
+        chest = ",".join(f"{{Slot:{i}b,{self.item(name, 3)[1:]}" for i, name in enumerate(self.foods))
         self.must(f"setblock 7 {Y} 5 chest{{Items:[{chest}]}}", "Changed")
-        self.kept = self.state()
+        self.kept, self.kept_foods = self.state(), self.foods
         self.check("a rack has made progress before the restart", re.search(r"Progress: [1-9]\d\d", self.kept[0]) is not None, self.kept[0])
 
     def state(self):
@@ -515,7 +522,7 @@ class Test:
         while (now := self.state()) != self.kept and time.time() < deadline:
             time.sleep(1)
         self.check(f"a rack keeps its food and progress {how}", now[0] == self.kept[0], f"{now[0]} instead of {self.kept[0]}")
-        self.check(f"a chest keeps every item of the mod {how}", now[1] == self.kept[1] and all(f"{MOD}:{food}" in now[1] for food in FOODS), now[1])
+        self.check(f"a chest keeps every item of the mod {how}", now[1] == self.kept[1] and all(f'"{MOD}:{food}"' in now[1] for food in self.kept_foods), now[1])
         self.check(f"a pie keeps its slices {how}", "passed" in now[2].lower(), now[2])
         self.must("time set 6000", "(?i)set")
         self.expect("the rack goes on where it was", 0, 5, "jerky", "minecraft:dried_kelp", "jerky", ticks=2040)

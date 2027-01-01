@@ -1,0 +1,31 @@
+{
+  "parent": "shepherdsdelight:root",
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#shepherdsdelight:rain_foods"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_item"
+    ]
+  ],
+  "display": {
+    "icon": {
+      "id": "shepherdsdelight:raindrop_cake"
+    },
+    "title": {
+      "translate": "advancements.shepherdsdelight.rain.title"
+    },
+    "description": {
+      "translate": "advancements.shepherdsdelight.rain.description"
+    }
+  }
+}

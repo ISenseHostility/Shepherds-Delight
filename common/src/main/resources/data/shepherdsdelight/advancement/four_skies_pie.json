@@ -1,0 +1,32 @@
+{
+  "parent": "shepherdsdelight:lightning",
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "shepherdsdelight:four_skies_pie"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_item"
+    ]
+  ],
+  "display": {
+    "icon": {
+      "id": "shepherdsdelight:four_skies_pie"
+    },
+    "title": {
+      "translate": "advancements.shepherdsdelight.four_skies_pie.title"
+    },
+    "description": {
+      "translate": "advancements.shepherdsdelight.four_skies_pie.description"
+    },
+    "frame": "goal"
+  }
+}

@@ -77,6 +77,13 @@ public final class ModContent {
     public static final Entry<Item> FOUR_SKIES_PIE_SLICE = item("four_skies_pie_slice", properties -> new SkyFoodItem(
             food(properties, FourSkiesPieBlock.SLICE_NUTRITION, FourSkiesPieBlock.SLICE_SATURATION, NORMAL, false), FoodBonus.NOURISHMENT));
 
+    // Added later. New items go last: Forge warns about worlds in which an old item had the number of a new one.
+    public static final Entry<Item> DRIED_FISH = item("dried_fish", properties -> new Item(food(properties, 4, 0.8F, QUICK_BITE, false)));
+    public static final Entry<Item> FROSTED_APPLE = item("frosted_apple",
+            properties -> new SkyFoodItem(food(properties, 6, 0.4F, NORMAL, true), FoodBonus.effect(MobEffects.FIRE_RESISTANCE, 10 * 20, 0)));
+    public static final Entry<Item> THUNDER_TOAST = item("thunder_toast",
+            properties -> new SkyFoodItem(food(properties, 8, 0.7F, NORMAL, true), FoodBonus.effect(MobEffects.SPEED, 10 * 20, 1)));
+
     // Recipes
     public static final Entry<RecipeType<WeatheringRecipe>> WEATHERING = add(Registries.RECIPE_TYPE, "weathering", () -> new RecipeType<>() {
         @Override

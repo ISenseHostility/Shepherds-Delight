@@ -1,0 +1,33 @@
+{
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "shepherdsdelight:weather_rack"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_item"
+    ]
+  ],
+  "display": {
+    "icon": {
+      "id": "shepherdsdelight:weather_rack"
+    },
+    "title": {
+      "translate": "advancements.shepherdsdelight.root.title"
+    },
+    "description": {
+      "translate": "advancements.shepherdsdelight.root.description"
+    },
+    "background": "minecraft:block/light_blue_wool",
+    "show_toast": false,
+    "announce_to_chat": false
+  }
+}

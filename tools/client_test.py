@@ -46,6 +46,7 @@ TARGETS = [f"{mc}-{loader}" for mc in BRANCHES + sorted((f.stem for f in (ROOT /
            for loader in ("fabric", "forge", "neoforge") if (mc, loader) != ("1.20.1", "neoforge")]
 WIDTH, HEIGHT = 1280, 720
 ITEMS = test_jars.FOODS
+ADVANCEMENTS = ["root", "sun", "rain", "snow", "lightning", "four_skies_pie"]
 # Where the button for the list of mods is in the pause menu, and in that list the search box and the first mod it finds. A name
 # with a Minecraft version counts from that version on.
 MODS = {
@@ -355,7 +356,15 @@ class Test(test_jars.Test):
 
     # What players do
 
+    def advanced(self, player, name):
+        return "passed" in self.run(f"execute if entity @a[name={player.name},advancements={{{MOD}:{name}=true}}]").lower()
+
+    def advances(self, player, name):
+        self.wait(f"the advancement {name} is done", lambda: self.advanced(player, name), 20)
+
     def craft(self, a):
+        early = [name for name in ADVANCEMENTS if self.advanced(a, name)]
+        self.check("no advancement is done at the start", not early, early)
         self.run(f"setblock 20 {Y} 0 crafting_table")
         for i, (item, count) in enumerate((("stick", 3), ("copper_ingot", 2), ("string", 1), ("oak_planks", 2))):
             self.run(f"item replace entity {a.name} hotbar.{i} with minecraft:{item} {count}")
@@ -377,6 +386,7 @@ class Test(test_jars.Test):
         a.screen.click(1)
         a.screen.key("shift", False)
         self.wait("a player crafts a Weather Rack", lambda: self.count(a, f"{MOD}:weather_rack") == 1 and self.count(a, "minecraft:stick") == 0)
+        self.advances(a, "root")
         a.screen.key("escape")
         time.sleep(1)
 
@@ -410,6 +420,7 @@ class Test(test_jars.Test):
         self.shoot(b, "second-player-3-steak")
         a.screen.click(3)
         self.wait("an empty hand collects everything that's done", lambda: self.food(0, 0) == [] and self.count(a, f"{MOD}:thunder_steak") == 3)
+        self.advances(a, "lightning")
         self.wait("a second player sees the food disappear", lambda: difference(empty, b.screen.picture(), rack) < 2)
         self.shoot(b, "second-player-4-taken")
         self.hoppers(b, rack)
@@ -450,9 +461,10 @@ class Test(test_jars.Test):
         self.run(f"clear {a.name}")
         self.stand(a, 10.5, Y + 1.62, 10.5, (10.5, Y + 1.0, 14.5))
         pie = "farmersdelight:nourishment" if self.farmers_delight else "minecraft:absorption"
-        for food, hunger, effect in (("sun_dried_tomatoes", 3, None), ("jerky", 5, None), ("raindrop_cake", 3, None),
-                                     ("berry_snow_cone", 4, "minecraft:fire_resistance"), ("thunder_steak", 10, "minecraft:speed"),
-                                     ("zapped_potato", 7, "minecraft:speed"), ("four_skies_pie_slice", 8, pie)):
+        for food, hunger, effect in (("sun_dried_tomatoes", 3, None), ("jerky", 5, None), ("dried_fish", 4, None), ("raindrop_cake", 3, None),
+                                     ("berry_snow_cone", 4, "minecraft:fire_resistance"),
+                                     ("frosted_apple", 6, "minecraft:fire_resistance"), ("thunder_steak", 10, "minecraft:speed"),
+                                     ("zapped_potato", 7, "minecraft:speed"), ("thunder_toast", 8, "minecraft:speed"), ("four_skies_pie_slice", 8, pie)):
             self.hungry(a)
             before = self.level(a)
             self.hold(a, food, 2)
@@ -476,10 +488,14 @@ class Test(test_jars.Test):
             self.check(f"a player eats {food}", left == 1 and after == before + hunger, f"{left} left, hunger from {before} to {after}")
             if effect:
                 self.check(f"{food} gives {effect}", self.has_effect(a, effect), "no such effect")
+        for weather in ("sun", "rain", "snow"):
+            self.advances(a, weather)
 
     def pie(self, a):
         self.run(f"clear {a.name}")
+        self.check("the advancement for the pie waits for the pie", not self.advanced(a, "four_skies_pie"))
         self.hold(a, "four_skies_pie")
+        self.advances(a, "four_skies_pie")
         self.stand(a, 10.5, Y + 1.62, 2.5, (10.5, Y, 0.5))
         a.screen.click(3)
         state = lambda bites: "passed" in self.run(f"execute if block 10 {Y} 0 {MOD}:four_skies_pie[bites={bites}]").lower()  # noqa: E731
@@ -540,6 +556,9 @@ class Test(test_jars.Test):
         self.wait("lightning cooks both racks", lambda: self.food(0, z) == self.food(2, z) == [f"{MOD}:thunder_steak", f"{MOD}:zapped_potato"] * 2)
         time.sleep(2)
         self.shoot(a, "weather-lightning-done")
+        racks(z, f"{MOD}:dried_fish", f"{MOD}:frosted_apple", f"{MOD}:thunder_toast", "minecraft:bread", bits=0)
+        time.sleep(2)
+        self.shoot(a, "weather-other-foods")
         for bites in range(4):
             self.run(f"setblock {bites} {Y} 40 {MOD}:four_skies_pie[bites={bites}]")
         self.stand(a, 2, Y + 1.6, 42.3, (2, Y + 0.1, 40.5))
@@ -573,8 +592,8 @@ class Test(test_jars.Test):
         a.slot(97, -40, 195, 136)
         nothing = self.shoot(a, "creative-search")
         for i, item in enumerate(ITEMS):
-            a.slot(17 + 18 * i, 26, 195, 136)
-            picture = self.shoot(a, f"tooltip-{i + 1}", (440, 200, 1000, 400))
+            a.slot(17 + 18 * (i % 9), 26 + 18 * (i // 9), 195, 136)
+            picture = self.shoot(a, f"tooltip-{i + 1:02}", (440, 200, 1000, 400))
             self.check(f"item {i + 1} of the creative menu has a tooltip", difference(nothing, picture, (440, 200, 1000, 400)) > 1)
         a.screen.key("escape")
         time.sleep(1)
@@ -583,13 +602,14 @@ class Test(test_jars.Test):
         """Looks up how to make a food of every kind of weather, and what the game says about that weather."""
         self.run(f"gamemode survival {a.name}")
         self.run(f"clear {a.name}")
-        foods = {"sun": "jerky", "rain": "raindrop_cake", "snow": "berry_snow_cone", "lightning": "thunder_steak"}
-        for i, food in enumerate(foods.values()):
+        foods = [("sun", "jerky"), ("rain", "raindrop_cake"), ("snow", "berry_snow_cone"), ("lightning", "thunder_steak"),
+                 ("sun", "dried_fish"), ("snow", "frosted_apple"), ("lightning", "thunder_toast")]
+        for i, (_, food) in enumerate(foods):
             self.run(f"item replace entity {a.name} hotbar.{i} with {MOD}:{food}")
         time.sleep(1)
         a.screen.key("e")
         time.sleep(1.5)
-        for i, (weather, food) in enumerate(foods.items()):
+        for i, (weather, food) in enumerate(foods):
             a.slot(16 + 18 * i, 150)
             time.sleep(0.5)
             a.screen.key("r")
@@ -604,9 +624,31 @@ class Test(test_jars.Test):
             self.check(f"JEI shows that {food} needs {weather}", place is not None, "its icon isn't on the page")
             if place:
                 a.screen.move(place[0] + 16, place[1] + 16)
-            self.shoot(a, f"jei-{weather}")
+            self.shoot(a, f"jei-{i + 1}-{food}")
             a.screen.key("escape")
             time.sleep(0.7)
+        a.screen.key("escape")
+        time.sleep(1)
+
+    def advancements(self, a):
+        """Looks for the tab of this mod, which has a blue sky of wool behind it."""
+        a.screen.key("l")
+        time.sleep(2)
+
+        def blue():
+            picture = numpy.asarray(a.screen.picture(), dtype=float)[260:470, 420:860]
+            near = numpy.abs(picture - (58, 175, 217)).max(axis=2) < 40
+            return near.mean() > 0.3
+
+        for tab in range(8):
+            a.slot(14 + 32 * tab, -14, 252, 140)
+            a.screen.click(1)
+            time.sleep(1)
+            if found := blue():
+                break
+        self.check("the advancements have a tab of their own", found, "no tab is blue like the sky")
+        a.screen.move(20, 20)
+        self.shoot(a, "advancements")
         a.screen.key("escape")
         time.sleep(1)
 
@@ -656,7 +698,7 @@ class Test(test_jars.Test):
             self.run(f"gamemode spectator {b.name}")
             for part in (lambda: self.craft(a), lambda: self.use_rack(a, b), lambda: self.eat(a), lambda: self.pie(a), lambda: self.finish(b),
                          lambda: self.scenes(a), lambda: self.hands(a), lambda: self.tooltips(a), lambda: self.jei(a) if self.has_jei else None,
-                         lambda: self.mod_list(a)):
+                         lambda: self.advancements(a), lambda: self.mod_list(a)):
                 part()
             self.logs()
         except Exception as error:

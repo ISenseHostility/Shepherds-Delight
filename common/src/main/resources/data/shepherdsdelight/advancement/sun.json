@@ -1,0 +1,31 @@
+{
+  "parent": "shepherdsdelight:root",
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#shepherdsdelight:sun_foods"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_item"
+    ]
+  ],
+  "display": {
+    "icon": {
+      "id": "shepherdsdelight:jerky"
+    },
+    "title": {
+      "translate": "advancements.shepherdsdelight.sun.title"
+    },
+    "description": {
+      "translate": "advancements.shepherdsdelight.sun.description"
+    }
+  }
+}
