@@ -29,12 +29,13 @@ There's no fuel, no menu and nothing to stir. All you need to know is **what the
 
 - **🌦️ Four kinds of weather, four ways to cook:** the same rack makes something else when the sky changes.
 - **🥩 The weather picks the recipe:** beef in the sun becomes jerky. The same beef under a thunderbolt becomes a Thunder Steak.
-- **🌅 Seven new foods:** quick snacks from the sun, a cake that puts you out when you're on fire, a snow cone against the heat and a steak that makes you run.
+- **🌅 Ten new foods:** quick snacks from the sun, a cake that puts you out when you're on fire, a snow cone against the heat and a steak that makes you run.
 - **🥧 The Four Skies Pie:** one food from every kind of weather, baked into a single pie. It's the proof that you've seen it all.
 - **⏸️ Nothing spoils:** if the weather turns, your food waits. It carries on when the right weather comes back.
 - **⚡ Catch the lightning:** a Trident with Channeling or a Lightning Rod brings the thunder to your rack.
 - **✨ See what's going on:** food that's being weathered glitters, splashes or snows, and a chime tells you it's done.
 - **🪣 Works with Hoppers:** a Hopper puts food on the rack and takes off what's done, and a Comparator tells you how many pieces are ready.
+- **🏆 Advancements:** one for each kind of weather, and one for the pie. They have a tab of their own.
 - **📖 JEI support:** look up any food in [JEI](https://www.curseforge.com/minecraft/mc-mods/jei) to see its ingredient, its weather and how long it takes.
 - **🧩 Made for modpacks:** weather recipes are plain datapack files, so you can add your own.
 - **🌐 Multi-loader:** Fabric, Forge and NeoForge, on Minecraft 1.20.1, 1.21.1 and 26.x, all of them **LTS** versions.
@@ -64,10 +65,13 @@ There's no fuel, no menu and nothing to stir. All you need to know is **what the
 | --- | --- | --- | --- | --- | --- |
 | <img src="branding/items/sun_dried_tomatoes.png" alt="" width="32" height="32"> **Sun-Dried Tomatoes** | Tomato from Farmer's Delight | Sunshine | 2:00 | 3 | Eaten in half a second |
 | <img src="branding/items/jerky.png" alt="" width="32" height="32"> **Jerky** | Raw Beef, Mutton or Porkchop | Sunshine | 2:00 | 5 | Eaten in half a second |
+| <img src="branding/items/dried_fish.png" alt="" width="32" height="32"> **Dried Fish** | Raw Cod or Raw Salmon | Sunshine | 2:00 | 4 | Eaten in half a second |
 | <img src="branding/items/raindrop_cake.png" alt="" width="32" height="32"> **Raindrop Cake** | Dried Kelp | Rain | 1:00 | 3 | Puts out the fire when you're burning |
 | <img src="branding/items/berry_snow_cone.png" alt="" width="32" height="32"> **Berry Snow Cone** | Sweet Berries or Glow Berries | Snow | 1:00 | 4 | Fire Resistance, 0:20 |
+| <img src="branding/items/frosted_apple.png" alt="" width="32" height="32"> **Frosted Apple** | Apple | Snow | 1:00 | 6 | Fire Resistance, 0:10 |
 | <img src="branding/items/thunder_steak.png" alt="" width="32" height="32"> **Thunder Steak** | Raw Beef | Lightning | Instant | 10 | Speed II, 0:20 |
 | <img src="branding/items/zapped_potato.png" alt="" width="32" height="32"> **Zapped Potato** | Potato | Lightning | Instant | 7 | Speed II, 0:10 |
+| <img src="branding/items/thunder_toast.png" alt="" width="32" height="32"> **Thunder Toast** | Bread | Lightning | Instant | 8 | Speed II, 0:10 |
 | <img src="branding/items/four_skies_pie_slice.png" alt="" width="32" height="32"> **Four Skies Pie** | See below | All four | | 8 per slice | Nourishment, 5:00 |
 
 The sun also turns **Kelp** into **Dried Kelp** in one minute, no furnace needed.
@@ -107,7 +111,7 @@ Farmer's Delight itself doesn't exist for every loader. Where it does, Shepherd'
 | 1.21.1 | [Refabricated](https://www.curseforge.com/minecraft/mc-mods/farmers-delight-refabricated) | Optional, no release | [Farmer's Delight](https://www.curseforge.com/minecraft/mc-mods/farmers-delight) |
 | 1.20.1 | [Refabricated](https://www.curseforge.com/minecraft/mc-mods/farmers-delight-refabricated) | [Farmer's Delight](https://www.curseforge.com/minecraft/mc-mods/farmers-delight) | [Farmer's Delight](https://www.curseforge.com/minecraft/mc-mods/farmers-delight) (Forge) |
 
-Without Farmer's Delight, the pie gives two minutes of Absorption instead of Nourishment, and **Sun-Dried Tomatoes** need a tomato from another mod. Everything else works the same, and Jerky takes the sunny spot in the pie.
+Without Farmer's Delight, the pie gives two minutes of Absorption instead of Nourishment, and **Sun-Dried Tomatoes** need a tomato from another mod. Everything else works the same, and Jerky or Dried Fish takes the sunny spot in the pie.
 
 <a name="compatibility"></a>
 <img src="branding/headers/compatibility.gif" alt="Compatibility" width="100%">

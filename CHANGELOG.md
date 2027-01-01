@@ -1,5 +1,16 @@
 # Changelog
 
+## Release 4
+
+Version 26.4.4, 26.3.4, 26.2.4, 26.1.4, 21.1.4 and 20.1.4
+
+- 🐟 Dried Fish: hang Raw Cod or Raw Salmon in the sun for two minutes. Gone in a bite, like Jerky.
+- 🍎 Frosted Apple: leave an Apple in the snow for a minute. It gives a short Fire Resistance.
+- 🍞 Thunder Toast: Bread that was close to a bolt of lightning. It fills you up and makes you run.
+- 🥧 All three count in the Four Skies Pie, as food from the sun, the snow and the lightning.
+- 🏆 Advancements, in a tab of their own: one for each kind of weather, and one for the pie.
+- ⚠️ Update the server and the players together, because there are new items.
+
 ## Release 3
 
 Version 26.4.3, 26.3.3, 26.2.3, 26.1.3, 21.1.3 and 20.1.3
