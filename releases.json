@@ -88,5 +88,15 @@
       "26.4-forge": 10761927,
       "26.4-neoforge": 10761933
     }
+  },
+  "4": {
+    "status": "publishing",
+    "commits": {
+      "main": "47b179c88138f17d6fb3533478a6b829a307c934",
+      "1.21.1": "cbb0d5bee3d6fc25ef817ee7c886b2094f364971",
+      "1.20.1": "a3efd92f175255fba1f4c1d8b87d90095b1d5ee9"
+    },
+    "runs": [],
+    "files": {}
   }
 }
