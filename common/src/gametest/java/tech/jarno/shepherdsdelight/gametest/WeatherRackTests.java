@@ -1,18 +1,26 @@
 package tech.jarno.shepherdsdelight.gametest;
 
+import com.mojang.authlib.GameProfile;
 import io.netty.buffer.Unpooled;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.function.Consumer;
+import net.minecraft.advancements.Advancement;
+import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.Container;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
@@ -89,7 +97,8 @@ public final class WeatherRackTests {
             new TestCase("foods_give_their_bonus", Sky.ANY, 100, WeatherRackTests::foodsGiveTheirBonus),
             new TestCase("the_pie_can_be_eaten_and_cut", Sky.ANY, 100, WeatherRackTests::thePieCanBeEatenAndCut),
             new TestCase("only_whole_pies_drop", Sky.ANY, 100, WeatherRackTests::onlyWholePiesDrop),
-            new TestCase("crafting_recipes_work", Sky.ANY, 100, WeatherRackTests::craftingRecipesWork));
+            new TestCase("crafting_recipes_work", Sky.ANY, 100, WeatherRackTests::craftingRecipesWork),
+            new TestCase("every_weather_has_its_advancement", Sky.ANY, 100, WeatherRackTests::everyWeatherHasItsAdvancement));
 
     private static final BlockPos CENTER = new BlockPos(4, 1, 4);
 
@@ -104,10 +113,15 @@ public final class WeatherRackTests {
         Item food = hasFarmersDelight() ? BuiltInRegistries.ITEM.get(farmersDelight("tomato")) : Items.BEEF;
         Item dried = hasFarmersDelight() ? ModContent.SUN_DRIED_TOMATOES.get() : ModContent.JERKY.get();
         WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.PLAINS, Items.BEEF, Items.MUTTON, food, Items.KELP);
+        WeatherRackBlockEntity fish = rack(helper, CENTER.east(2), Biomes.PLAINS, Items.COD, Items.SALMON);
         helper.runAtTickTime(1100, () -> assertSlots(helper, rack, Items.BEEF, Items.MUTTON, food, Items.KELP));
-        helper.runAtTickTime(2300, () -> assertSlots(helper, rack, Items.BEEF, Items.MUTTON, food, Items.DRIED_KELP));
+        helper.runAtTickTime(2300, () -> {
+            assertSlots(helper, rack, Items.BEEF, Items.MUTTON, food, Items.DRIED_KELP);
+            assertSlots(helper, fish, Items.COD, Items.SALMON);
+        });
         helper.runAtTickTime(2600, () -> {
             assertSlots(helper, rack, ModContent.JERKY.get(), ModContent.JERKY.get(), dried, Items.DRIED_KELP);
+            assertSlots(helper, fish, ModContent.DRIED_FISH.get(), ModContent.DRIED_FISH.get());
             helper.succeed();
         });
     }
@@ -149,9 +163,10 @@ public final class WeatherRackTests {
     }
 
     private static void snowFreezesFood(GameTestHelper helper) {
-        WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.SNOWY_PLAINS, Items.SWEET_BERRIES, Items.GLOW_BERRIES, Items.DRIED_KELP);
+        WeatherRackBlockEntity rack = rack(helper, CENTER, Biomes.SNOWY_PLAINS, Items.SWEET_BERRIES, Items.GLOW_BERRIES, Items.DRIED_KELP, Items.APPLE);
         helper.runAtTickTime(1500, () -> {
-            assertSlots(helper, rack, ModContent.BERRY_SNOW_CONE.get(), ModContent.BERRY_SNOW_CONE.get(), Items.DRIED_KELP);
+            assertSlots(helper, rack, ModContent.BERRY_SNOW_CONE.get(), ModContent.BERRY_SNOW_CONE.get(), Items.DRIED_KELP,
+                    ModContent.FROSTED_APPLE.get());
             helper.succeed();
         });
     }
@@ -184,7 +199,7 @@ public final class WeatherRackTests {
     private static void lightningCooksNearbyRacks(GameTestHelper helper) {
         BlockPos rod = new BlockPos(1, 1, 1);
         BlockPos covered = new BlockPos(1, 1, 3);
-        WeatherRackBlockEntity near = rack(helper, new BlockPos(4, 1, 1), Biomes.PLAINS, Items.BEEF, Items.POTATO, Items.KELP);
+        WeatherRackBlockEntity near = rack(helper, new BlockPos(4, 1, 1), Biomes.PLAINS, Items.BEEF, Items.POTATO, Items.KELP, Items.BREAD);
         WeatherRackBlockEntity far = rack(helper, new BlockPos(7, 1, 1), Biomes.PLAINS, Items.BEEF);
         WeatherRackBlockEntity roofed = rack(helper, covered, Biomes.PLAINS, Items.BEEF);
         helper.setBlock(covered.above(2), Blocks.STONE);
@@ -198,7 +213,7 @@ public final class WeatherRackTests {
         helper.runAtTickTime(20, () -> run(helper, String.format(Locale.ROOT, "summon lightning_bolt %.1f %.1f %.1f", strike.x, strike.y, strike.z)));
 
         helper.runAtTickTime(60, () -> {
-            assertSlots(helper, near, ModContent.THUNDER_STEAK.get(), ModContent.ZAPPED_POTATO.get(), Items.KELP);
+            assertSlots(helper, near, ModContent.THUNDER_STEAK.get(), ModContent.ZAPPED_POTATO.get(), Items.KELP, ModContent.THUNDER_TOAST.get());
             assertSlots(helper, far, Items.BEEF);
             assertSlots(helper, roofed, Items.BEEF);
             assertSlots(helper, glazed, ModContent.THUNDER_STEAK.get());
@@ -372,7 +387,7 @@ public final class WeatherRackTests {
 
     private static void recipesSurviveTheTripToClients(GameTestHelper helper) {
         List<WeatheringRecipe> recipes = WeatheringRecipe.all(helper.getLevel()).toList();
-        assertEqual(helper, recipes.size(), 7, "number of weathering recipes");
+        assertEqual(helper, recipes.size(), 10, "number of weathering recipes");
         for (WeatheringRecipe recipe : recipes) {
             FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
             ModContent.WEATHERING_SERIALIZER.get().toNetwork(buffer, recipe);
@@ -395,10 +410,14 @@ public final class WeatherRackTests {
         helper.assertTrue(eat(helper, ModContent.BERRY_SNOW_CONE.get()).hasEffect(MobEffects.FIRE_RESISTANCE), "Snow cone should give fire resistance");
         helper.assertTrue(eat(helper, ModContent.THUNDER_STEAK.get()).hasEffect(MobEffects.MOVEMENT_SPEED), "Thunder steak should give speed");
         helper.assertTrue(eat(helper, ModContent.ZAPPED_POTATO.get()).hasEffect(MobEffects.MOVEMENT_SPEED), "Zapped potato should give speed");
+        helper.assertTrue(eat(helper, ModContent.THUNDER_TOAST.get()).hasEffect(MobEffects.MOVEMENT_SPEED), "Thunder toast should give speed");
+        helper.assertTrue(eat(helper, ModContent.FROSTED_APPLE.get()).hasEffect(MobEffects.FIRE_RESISTANCE), "Frosted apple should give fire resistance");
+        assertEqual(helper, eat(helper, ModContent.DRIED_FISH.get()).getFoodData().getFoodLevel(), 5 + 4, "hunger after dried fish");
         helper.assertTrue(eat(helper, ModContent.FOUR_SKIES_PIE_SLICE.get()).hasEffect(pieEffect()), "Pie should give its effect");
 
         Player player = helper.makeMockSurvivalPlayer();
         assertEqual(helper, new ItemStack(ModContent.SUN_DRIED_TOMATOES.get()).getUseDuration(), 10, "ticks to eat sun-dried tomatoes");
+        assertEqual(helper, new ItemStack(ModContent.DRIED_FISH.get()).getUseDuration(), 10, "ticks to eat dried fish");
         assertEqual(helper, new ItemStack(ModContent.THUNDER_STEAK.get()).getUseDuration(), 32, "ticks to eat a steak");
         helper.succeed();
     }
@@ -500,6 +519,32 @@ public final class WeatherRackTests {
         return helper.getLevel().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
                 .map(recipe -> recipe.assemble(input, helper.getLevel().registryAccess()))
                 .orElse(ItemStack.EMPTY);
+    }
+
+    // --- Advancements ---
+
+    private static void everyWeatherHasItsAdvancement(GameTestHelper helper) {
+        // Forge can't let a mock player join, so this one never does
+        ServerPlayer player = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(), new GameProfile(UUID.randomUUID(), "test-player"));
+        new ServerGamePacketListenerImpl(helper.getLevel().getServer(), new Connection(PacketFlow.SERVERBOUND), player); // Gives the player a connection to nowhere
+        assertUnlocks(helper, player, "root", ModContent.WEATHER_RACK_ITEM.get());
+        assertUnlocks(helper, player, "sun", ModContent.DRIED_FISH.get());
+        assertUnlocks(helper, player, "rain", ModContent.RAINDROP_CAKE.get());
+        assertUnlocks(helper, player, "snow", ModContent.FROSTED_APPLE.get());
+        assertUnlocks(helper, player, "lightning", ModContent.THUNDER_TOAST.get());
+        assertUnlocks(helper, player, "four_skies_pie", ModContent.FOUR_SKIES_PIE_ITEM.get());
+        helper.succeed();
+    }
+
+    private static void assertUnlocks(GameTestHelper helper, ServerPlayer player, String name, Item item) {
+        Advancement advancement = helper.getLevel().getServer().getAdvancements().getAdvancement(ShepherdsDelight.id(name));
+        helper.assertTrue(advancement != null, "There should be an advancement " + name);
+        helper.assertFalse(player.getAdvancements().getOrStartProgress(advancement).isDone(), name + " shouldn't be done yet");
+        player.getInventory().clearContent();
+        ItemStack stack = new ItemStack(item);
+        player.getInventory().setItem(0, stack);
+        CriteriaTriggers.INVENTORY_CHANGED.trigger(player, player.getInventory(), stack);
+        helper.assertTrue(player.getAdvancements().getOrStartProgress(advancement).isDone(), item + " should unlock " + name);
     }
 
     // --- Helpers ---

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "shepherdsdelight:item/thunder_toast"
+  }
+}

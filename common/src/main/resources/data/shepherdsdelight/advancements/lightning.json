@@ -1,0 +1,31 @@
+{
+  "parent": "shepherdsdelight:root",
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "tag": "shepherdsdelight:lightning_foods"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_item"
+    ]
+  ],
+  "display": {
+    "icon": {
+      "item": "shepherdsdelight:thunder_steak"
+    },
+    "title": {
+      "translate": "advancements.shepherdsdelight.lightning.title"
+    },
+    "description": {
+      "translate": "advancements.shepherdsdelight.lightning.description"
+    }
+  }
+}

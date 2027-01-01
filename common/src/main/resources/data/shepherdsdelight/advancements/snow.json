@@ -1,0 +1,31 @@
+{
+  "parent": "shepherdsdelight:root",
+  "criteria": {
+    "has_item": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "tag": "shepherdsdelight:snow_foods"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_item"
+    ]
+  ],
+  "display": {
+    "icon": {
+      "item": "shepherdsdelight:berry_snow_cone"
+    },
+    "title": {
+      "translate": "advancements.shepherdsdelight.snow.title"
+    },
+    "description": {
+      "translate": "advancements.shepherdsdelight.snow.description"
+    }
+  }
+}

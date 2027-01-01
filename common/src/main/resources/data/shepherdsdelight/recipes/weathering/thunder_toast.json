@@ -1,0 +1,10 @@
+{
+  "type": "shepherdsdelight:weathering",
+  "weather": "lightning",
+  "ingredient": {
+    "item": "minecraft:bread"
+  },
+  "result": {
+    "item": "shepherdsdelight:thunder_toast"
+  }
+}
