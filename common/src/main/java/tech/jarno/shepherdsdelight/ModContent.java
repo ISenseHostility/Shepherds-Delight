@@ -21,12 +21,16 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.material.PushReaction;
 import tech.jarno.shepherdsdelight.block.FourSkiesPieBlock;
+import tech.jarno.shepherdsdelight.block.HintBlockItem;
 import tech.jarno.shepherdsdelight.block.WeatherRackBlock;
 import tech.jarno.shepherdsdelight.block.WeatherRackBlockEntity;
-import tech.jarno.shepherdsdelight.block.WeatherRackItem;
+import tech.jarno.shepherdsdelight.block.WeathervaneBlock;
 import tech.jarno.shepherdsdelight.food.FoodBonus;
 import tech.jarno.shepherdsdelight.food.SkyFoodItem;
 import tech.jarno.shepherdsdelight.platform.Platform;
@@ -46,12 +50,14 @@ public final class ModContent {
             () -> new WeatherRackBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.LECTERN).strength(1.5F).noOcclusion()));
     public static final Entry<FourSkiesPieBlock> FOUR_SKIES_PIE = add(Registries.BLOCK, "four_skies_pie",
             () -> new FourSkiesPieBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CAKE)));
+    public static final Entry<WeathervaneBlock> WEATHERVANE = add(Registries.BLOCK, "weathervane",
+            () -> new WeathervaneBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).sound(SoundType.LANTERN).strength(1.5F).lightLevel(WeathervaneBlock::light).noOcclusion().pushReaction(PushReaction.DESTROY)));
 
     public static final Entry<BlockEntityType<WeatherRackBlockEntity>> WEATHER_RACK_ENTITY = add(Registries.BLOCK_ENTITY_TYPE, "weather_rack",
             () -> Platform.INSTANCE.blockEntityType(WeatherRackBlockEntity::new, WEATHER_RACK.get()));
 
     // Items
-    public static final Entry<Item> WEATHER_RACK_ITEM = item("weather_rack", () -> new WeatherRackItem(WEATHER_RACK.get(), new Item.Properties()));
+    public static final Entry<Item> WEATHER_RACK_ITEM = item("weather_rack", () -> new HintBlockItem(WEATHER_RACK.get(), "weather_rack", new Item.Properties()));
 
     // Sun: light food that's gone in a bite.
     public static final Entry<Item> SUN_DRIED_TOMATOES = item("sun_dried_tomatoes", () -> new Item(food(3, 0.6F, QUICK_BITE, false)));
@@ -82,6 +88,7 @@ public final class ModContent {
             () -> new SkyFoodItem(food(6, 0.4F, NORMAL, true), FoodBonus.effect(MobEffects.FIRE_RESISTANCE, 10 * 20, 0)));
     public static final Entry<Item> THUNDER_TOAST = item("thunder_toast",
             () -> new SkyFoodItem(food(8, 0.7F, NORMAL, true), FoodBonus.effect(MobEffects.MOVEMENT_SPEED, 10 * 20, 1)));
+    public static final Entry<Item> WEATHERVANE_ITEM = item("weathervane", () -> new HintBlockItem(WEATHERVANE.get(), "weathervane", new Item.Properties()));
 
     // Recipes
     public static final Entry<RecipeType<WeatheringRecipe>> WEATHERING = add(Registries.RECIPE_TYPE, "weathering", () -> new RecipeType<>() {
