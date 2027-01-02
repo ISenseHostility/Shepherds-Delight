@@ -41,7 +41,7 @@ TARGETS["1.20.1-neoforge"] = ("1.20.1", "forge", "neoforge")  # NeoForge for 1.2
 
 # Every item of the mod, in the order of the creative tab
 FOODS = ["weather_rack", "sun_dried_tomatoes", "jerky", "raindrop_cake", "berry_snow_cone", "thunder_steak", "zapped_potato",
-         "four_skies_pie", "four_skies_pie_slice", "dried_fish", "frosted_apple", "thunder_toast"]
+         "four_skies_pie", "four_skies_pie_slice", "dried_fish", "frosted_apple", "thunder_toast", "weathervane"]
 Y = -60  # The first free layer of a flat world
 
 print_lock = threading.Lock()
@@ -452,8 +452,54 @@ class Test:
                 raise Failure("Nothing happens in the End")
             self.pass_time(100)
         self.pass_time(1500)
+        self.must(f"{end} setblock 102 79 101 stone", "Changed")
+        self.must(f"{end} setblock 102 80 101 {MOD}:weathervane", "Changed")
+        self.pass_time(60)
+        self.must(f"execute in minecraft:the_end if block 102 80 101 {MOD}:weathervane[forecast=none]", "(?i)passed")
         answer = self.run(f"{end} data get block 100 80 100 Slots")
         self.check("nothing dries in the End, where there's no sun", re.findall(r'id: "([^"]+)"', answer) == ["minecraft:kelp"], answer)
+
+    def vane(self, x, z):
+        """What a weathervane shows."""
+        for forecast in ("none", "sun", "rain", "snow", "lightning", "red"):
+            if "passed" in self.run(f"execute if block {x} {Y} {z} {MOD}:weathervane[forecast={forecast}]").lower():
+                return forecast
+        return None
+
+    def shows(self, what, x, z, forecast):
+        deadline = time.time() + 120
+        while (found := self.vane(x, z)) != forecast and time.time() < deadline:
+            time.sleep(0.5)
+        self.check(what, found == forecast, f"it shows {found}")
+
+    def weathervanes(self):
+        for x, z in ((6, -10), (24, 20)):
+            self.must(f"setblock {x} {Y} {z} {MOD}:weathervane", "Changed")
+        self.shows("a weathervane shows the sun on a dry day", 6, -10, "sun")
+        self.weather("rain")
+        self.shows("a weathervane shows the rain", 6, -10, "rain")
+        self.shows("a weathervane shows the snow in a snowy biome", 24, 20, "snow")
+        self.weather("thunder")
+        self.shows("a weathervane shows the thunder", 6, -10, "lightning")
+        self.weather("clear")
+        self.must("time set 13000", "(?i)set")
+        self.shows("a weathervane turns red in the evening before a dry day", 6, -10, "red")
+        self.must("time set 6000", "(?i)set")
+        rule = lambda value: self.rule("doWeatherCycle", "minecraft:advance_weather", value)  # noqa: E731
+        rule("true")
+        self.weather("clear 5500")  # A thunderstorm follows right after
+        self.shows("a weathervane sees a storm before it's there", 6, -10, "lightning")
+        self.weather("rain 5500")
+        self.shows("a weathervane sees the end of the rain", 6, -10, "sun")
+        rule("false")
+        self.weather("clear")
+        self.must(f"setblock 6 {Y + 1} -10 stone", "Changed")
+        self.shows("a weathervane shows nothing under a roof", 6, -10, "none")
+        self.must(f"setblock 6 {Y + 1} -10 air", "Changed")
+        self.must(f"setblock 6 {Y - 1} -10 air", "Changed")
+        self.pass_time(5)
+        answer = self.run(f"execute if block 6 {Y} -10 air")
+        self.check("a weathervane falls when the block below it goes", "passed" in answer.lower(), answer)
 
     def drops(self, x):
         self.pass_time(5)
@@ -495,6 +541,11 @@ class Test:
             ("early_spring", [("it rains in a desert in the wet season", 40, 24, rained)]),
         ):
             self.must(f"season set {season}", "(?i)season")
+            if season == "mid_winter":
+                self.must(f"setblock 10 {Y} -8 {MOD}:weathervane", "Changed")
+                self.shows("a weathervane knows that it snows on plains in winter", 10, -8, "snow")
+            if season == "late_summer":
+                self.shows("a weathervane knows that it rains on plains in summer", 10, -8, "rain")
             for _, x, z, _ in places:
                 self.rack(x, z, *food)
             self.pass_time(1500)
@@ -509,6 +560,9 @@ class Test:
         self.must("time set 18000", "(?i)set")  # The progress stops at night
         self.pass_time(40)
         self.must(f"setblock 5 {Y} 5 {MOD}:four_skies_pie[bites=2]", "Changed")
+        if "weathervane" in self.foods:
+            self.must(f"setblock 3 {Y} 5 {MOD}:weathervane", "Changed")
+            self.shows("a weathervane is red before the restart", 3, 5, "red")
         chest = ",".join(f"{{Slot:{i}b,{self.item(name, 3)[1:]}" for i, name in enumerate(self.foods))
         self.must(f"setblock 7 {Y} 5 chest{{Items:[{chest}]}}", "Changed")
         self.kept, self.kept_foods = self.state(), self.foods
@@ -524,7 +578,12 @@ class Test:
         self.check(f"a rack keeps its food and progress {how}", now[0] == self.kept[0], f"{now[0]} instead of {self.kept[0]}")
         self.check(f"a chest keeps every item of the mod {how}", now[1] == self.kept[1] and all(f'"{MOD}:{food}"' in now[1] for food in self.kept_foods), now[1])
         self.check(f"a pie keeps its slices {how}", "passed" in now[2].lower(), now[2])
+        if "weathervane" in self.kept_foods:
+            self.check(f"a weathervane is still red {how}", self.vane(3, 5) == "red", self.vane(3, 5))
+        else:
+            self.must(f"setblock 3 {Y} 5 {MOD}:weathervane", "Changed")
         self.must("time set 6000", "(?i)set")
+        self.shows(f"a weathervane looks at the sky {how}", 3, 5, "sun")
         self.expect("the rack goes on where it was", 0, 5, "jerky", "minecraft:dried_kelp", "jerky", ticks=2040)
 
     def log(self):
@@ -559,6 +618,7 @@ class Test:
                 self.lightning()
                 self.pies()
                 self.sun_rain_and_snow()
+                self.weathervanes()
                 self.the_end()
             self.keep()
             self.server.stop()

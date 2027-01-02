@@ -1,0 +1,94 @@
+{
+  "variants": {
+    "facing=north,forecast=none": {
+      "model": "shepherdsdelight:block/weathervane_none"
+    },
+    "facing=east,forecast=none": {
+      "model": "shepherdsdelight:block/weathervane_none",
+      "y": 90
+    },
+    "facing=south,forecast=none": {
+      "model": "shepherdsdelight:block/weathervane_none",
+      "y": 180
+    },
+    "facing=west,forecast=none": {
+      "model": "shepherdsdelight:block/weathervane_none",
+      "y": 270
+    },
+    "facing=north,forecast=sun": {
+      "model": "shepherdsdelight:block/weathervane_sun"
+    },
+    "facing=east,forecast=sun": {
+      "model": "shepherdsdelight:block/weathervane_sun",
+      "y": 90
+    },
+    "facing=south,forecast=sun": {
+      "model": "shepherdsdelight:block/weathervane_sun",
+      "y": 180
+    },
+    "facing=west,forecast=sun": {
+      "model": "shepherdsdelight:block/weathervane_sun",
+      "y": 270
+    },
+    "facing=north,forecast=rain": {
+      "model": "shepherdsdelight:block/weathervane_rain"
+    },
+    "facing=east,forecast=rain": {
+      "model": "shepherdsdelight:block/weathervane_rain",
+      "y": 90
+    },
+    "facing=south,forecast=rain": {
+      "model": "shepherdsdelight:block/weathervane_rain",
+      "y": 180
+    },
+    "facing=west,forecast=rain": {
+      "model": "shepherdsdelight:block/weathervane_rain",
+      "y": 270
+    },
+    "facing=north,forecast=snow": {
+      "model": "shepherdsdelight:block/weathervane_snow"
+    },
+    "facing=east,forecast=snow": {
+      "model": "shepherdsdelight:block/weathervane_snow",
+      "y": 90
+    },
+    "facing=south,forecast=snow": {
+      "model": "shepherdsdelight:block/weathervane_snow",
+      "y": 180
+    },
+    "facing=west,forecast=snow": {
+      "model": "shepherdsdelight:block/weathervane_snow",
+      "y": 270
+    },
+    "facing=north,forecast=lightning": {
+      "model": "shepherdsdelight:block/weathervane_lightning"
+    },
+    "facing=east,forecast=lightning": {
+      "model": "shepherdsdelight:block/weathervane_lightning",
+      "y": 90
+    },
+    "facing=south,forecast=lightning": {
+      "model": "shepherdsdelight:block/weathervane_lightning",
+      "y": 180
+    },
+    "facing=west,forecast=lightning": {
+      "model": "shepherdsdelight:block/weathervane_lightning",
+      "y": 270
+    },
+    "facing=north,forecast=red": {
+      "model": "shepherdsdelight:block/weathervane_red"
+    },
+    "facing=east,forecast=red": {
+      "model": "shepherdsdelight:block/weathervane_red",
+      "y": 90
+    },
+    "facing=south,forecast=red": {
+      "model": "shepherdsdelight:block/weathervane_red",
+      "y": 180
+    },
+    "facing=west,forecast=red": {
+      "model": "shepherdsdelight:block/weathervane_red",
+      "y": 270
+    }
+  }
+}

@@ -512,6 +512,36 @@ class Test(test_jars.Test):
                 f"execute positioned 10.5 {Y} 0.5 if entity @e[type=item,distance=..4]").lower()
                 or state(2) and self.count(a, f"{MOD}:four_skies_pie_slice") == 1)
 
+    def weathervane(self, a):
+        """Puts one down, lets the sky change, and reads it."""
+        self.run(f"clear {a.name}")
+        x, z = 24, 8
+        self.hold(a, "weathervane")
+        self.stand(a, x + 0.5, Y + 1.62, z + 2.5, (x + 0.5, Y, z + 0.5))
+        a.screen.click(3)
+        shows = lambda forecast: "passed" in self.run(f"execute if block {x} {Y} {z} {MOD}:weathervane[forecast={forecast}]").lower()  # noqa: E731
+        self.wait("a player puts down the weathervane", lambda: shows("sun"), required=True)
+        self.stand(a, x + 0.5, Y + 1.62, z + 2.1, (x + 0.5, Y + 0.6, z + 0.5))
+        box, text = (400, 120, 880, 640), (400, 560, 880, 640)
+        before = None
+        for forecast, commands in (("sun", []), ("rain", ["weather rain"]),
+                                   ("snow", [f"fillbiome {x - 4} {Y - 1} {z - 4} {x + 4} {Y + 8} {z + 4} minecraft:snowy_plains"]),
+                                   ("lightning", ["weather thunder"]), ("red", ["weather clear", "time set 12700"]),
+                                   ("none", ["time set 6000", f"setblock {x} {Y + 2} {z} stone"])):
+            for command in commands:
+                self.run(command)
+            self.wait(f"the weathervane shows {forecast}", lambda: shows(forecast))
+            time.sleep(4)  # The message of the last one has to fade away first
+            quiet = a.screen.picture()
+            if before:
+                self.check(f"a player sees the weathervane change to {forecast}", difference(before, quiet, (560, 250, 720, 480)) > 2)
+            before = quiet
+            a.screen.click(3)
+            self.wait(f"the weathervane says that it shows {forecast}", lambda: difference(quiet, a.screen.picture(), text) > 0.5, 20)
+            self.shoot(a, f"weathervane-{forecast}", box)
+        self.run(f"setblock {x} {Y + 2} {z} air")
+        self.check("the block below holds the weathervane", "passed" in self.run(f"execute if block {x} {Y} {z} {MOD}:weathervane").lower())
+
     # What it looks like
 
     def scenes(self, a):
@@ -606,6 +636,7 @@ class Test(test_jars.Test):
                  ("sun", "dried_fish"), ("snow", "frosted_apple"), ("lightning", "thunder_toast")]
         for i, (_, food) in enumerate(foods):
             self.run(f"item replace entity {a.name} hotbar.{i} with {MOD}:{food}")
+        self.run(f"item replace entity {a.name} hotbar.{len(foods)} with {MOD}:weathervane")
         time.sleep(1)
         a.screen.key("e")
         time.sleep(1.5)
@@ -627,8 +658,34 @@ class Test(test_jars.Test):
             self.shoot(a, f"jei-{i + 1}-{food}")
             a.screen.key("escape")
             time.sleep(0.7)
+        inventory = a.screen.picture()
+        a.slot(16 + 18 * len(foods), 150)
+        time.sleep(0.5)
+        a.screen.key("r")
+        time.sleep(1.5)
+        crafting = self.shoot(a, "jei-8-weathervane-crafting")
+        self.check("JEI shows how to make a weathervane", difference(inventory, crafting, (300, 100, 980, 620)) > 3)
+        for _ in range(4):  # JEI for 26.1 has a page with tags before this one
+            a.screen.key("shift", True)
+            a.screen.key("pagedown")
+            a.screen.key("shift", False)
+            time.sleep(1.5)
+            info = a.screen.picture()
+            if explained := self.is_text(info):
+                break
+        self.shoot(a, "jei-9-weathervane-info")
+        self.check("JEI explains the weathervane", explained and not self.is_text(crafting), "there's no page with text")
+        a.screen.key("escape")
+        time.sleep(0.7)
         a.screen.key("escape")
         time.sleep(1)
+
+    def is_text(self, picture):
+        """Whether the page of JEI has lines of text in the middle, and no items."""
+        page = numpy.asarray(picture, dtype=float)[290:520, 530:730]
+        gray = page.max(axis=2) - page.min(axis=2) < 12
+        dark = page.max(axis=2) < 100
+        return bool(gray.mean() > 0.99 and 0.05 < dark.mean() < 0.4)
 
     def advancements(self, a):
         """Looks for the tab of this mod, which has a blue sky of wool behind it."""
@@ -696,7 +753,7 @@ class Test(test_jars.Test):
             self.settle(a)
             self.settle(b)
             self.run(f"gamemode spectator {b.name}")
-            for part in (lambda: self.craft(a), lambda: self.use_rack(a, b), lambda: self.eat(a), lambda: self.pie(a), lambda: self.finish(b),
+            for part in (lambda: self.craft(a), lambda: self.use_rack(a, b), lambda: self.eat(a), lambda: self.pie(a), lambda: self.finish(b), lambda: self.weathervane(a),
                          lambda: self.scenes(a), lambda: self.hands(a), lambda: self.tooltips(a), lambda: self.jei(a) if self.has_jei else None,
                          lambda: self.advancements(a), lambda: self.mod_list(a)):
                 part()
@@ -792,7 +849,7 @@ class Test(test_jars.Test):
 
     def sheets(self):
         """Puts the small pictures together, so there's less to look at."""
-        for name, columns, scale in (("second-player", 2, 0.5), ("weather", 2, 0.75), ("hand", 5, 0.5), ("tooltip", 3, 1), ("jei", 2, 0.6), ("mods", 2, 0.75)):
+        for name, columns, scale in (("second-player", 2, 0.5), ("weather", 2, 0.75), ("weathervane", 3, 1), ("hand", 5, 0.5), ("tooltip", 3, 1), ("jei", 2, 0.6), ("mods", 2, 0.75)):
             pictures = [(file.stem, Image.open(file)) for file in sorted(self.pictures.glob(f"{name}-*.png"))]
             if not pictures:
                 continue

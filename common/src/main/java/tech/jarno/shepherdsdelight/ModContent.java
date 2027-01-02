@@ -25,9 +25,10 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import tech.jarno.shepherdsdelight.block.FourSkiesPieBlock;
+import tech.jarno.shepherdsdelight.block.HintBlockItem;
 import tech.jarno.shepherdsdelight.block.WeatherRackBlock;
 import tech.jarno.shepherdsdelight.block.WeatherRackBlockEntity;
-import tech.jarno.shepherdsdelight.block.WeatherRackItem;
+import tech.jarno.shepherdsdelight.block.WeathervaneBlock;
 import tech.jarno.shepherdsdelight.food.FoodBonus;
 import tech.jarno.shepherdsdelight.food.SkyFoodItem;
 import tech.jarno.shepherdsdelight.platform.Platform;
@@ -47,12 +48,14 @@ public final class ModContent {
             () -> BlockBehaviour.Properties.ofFullCopy(Blocks.LECTERN).strength(1.5F).noOcclusion());
     public static final Entry<FourSkiesPieBlock> FOUR_SKIES_PIE = block("four_skies_pie", FourSkiesPieBlock::new,
             () -> BlockBehaviour.Properties.ofFullCopy(Blocks.CAKE));
+    public static final Entry<WeathervaneBlock> WEATHERVANE = block("weathervane", WeathervaneBlock::new,
+            () -> BlockBehaviour.Properties.ofFullCopy(Blocks.LANTERN).strength(1.5F).lightLevel(WeathervaneBlock::light));
 
     public static final Entry<BlockEntityType<WeatherRackBlockEntity>> WEATHER_RACK_ENTITY = add(Registries.BLOCK_ENTITY_TYPE, "weather_rack",
             () -> Platform.INSTANCE.blockEntityType(WeatherRackBlockEntity::new, WEATHER_RACK.get()));
 
     // Items
-    public static final Entry<Item> WEATHER_RACK_ITEM = item("weather_rack", properties -> new WeatherRackItem(WEATHER_RACK.get(), properties));
+    public static final Entry<Item> WEATHER_RACK_ITEM = item("weather_rack", properties -> new HintBlockItem(WEATHER_RACK.get(), "weather_rack", properties));
 
     // Sun: light food that's gone in a bite.
     public static final Entry<Item> SUN_DRIED_TOMATOES = item("sun_dried_tomatoes", properties -> new Item(food(properties, 3, 0.6F, QUICK_BITE, false)));
@@ -83,6 +86,7 @@ public final class ModContent {
             properties -> new SkyFoodItem(food(properties, 6, 0.4F, NORMAL, true), FoodBonus.effect(MobEffects.FIRE_RESISTANCE, 10 * 20, 0)));
     public static final Entry<Item> THUNDER_TOAST = item("thunder_toast",
             properties -> new SkyFoodItem(food(properties, 8, 0.7F, NORMAL, true), FoodBonus.effect(MobEffects.SPEED, 10 * 20, 1)));
+    public static final Entry<Item> WEATHERVANE_ITEM = item("weathervane", properties -> new HintBlockItem(WEATHERVANE.get(), "weathervane", properties));
 
     // Recipes
     public static final Entry<RecipeType<WeatheringRecipe>> WEATHERING = add(Registries.RECIPE_TYPE, "weathering", () -> new RecipeType<>() {

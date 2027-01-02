@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "shepherdsdelight:red_sky",
+  "function": "shepherdsdelight:the_weathervane_turns_red_before_a_dry_day",
+  "structure": "shepherdsdelight:empty",
+  "max_ticks": 2000,
+  "required": true,
+  "sky_access": true
+}

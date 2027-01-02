@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:function",
+  "environment": "shepherdsdelight:forecast",
+  "function": "shepherdsdelight:the_weathervane_shows_what_is_coming",
+  "structure": "shepherdsdelight:empty",
+  "max_ticks": 2000,
+  "required": true,
+  "sky_access": true
+}
