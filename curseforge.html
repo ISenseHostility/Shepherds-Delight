@@ -24,6 +24,7 @@
 <li><strong>⏸️ Nothing spoils:</strong> if the weather turns, your food waits. It carries on when the right weather comes back.</li>
 <li><strong>⚡ Catch the lightning:</strong> a Trident with Channeling or a Lightning Rod brings the thunder to your rack.</li>
 <li><strong>✨ See what's going on:</strong> food that's being weathered glitters, splashes or snows, and a chime tells you it's done.</li>
+<li><strong>🐑 The Weathervane:</strong> a block that shows the weather five minutes ahead. In the evening its sheep turns red if tomorrow stays dry, like in the old rhyme.</li>
 <li><strong>🪣 Works with Hoppers:</strong> a Hopper puts food on the rack and takes off what's done, and a Comparator tells you how many pieces are ready.</li>
 <li><strong>🏆 Advancements:</strong> one for each kind of weather, and one for the pie. They have a tab of their own.</li>
 <li><strong>📖 JEI support:</strong> look up any food in <a href="https://www.curseforge.com/minecraft/mc-mods/jei">JEI</a> to see its ingredient, its weather and how long it takes.</li>
@@ -73,6 +74,52 @@
 </tr>
 </tbody>
 </table>
+
+<p><strong>The Weathervane</strong></p>
+<p><img src="https://raw.githubusercontent.com/ISenseHostility/shepherds-delight/HEAD/branding/items/weathervane.png" alt="" width="32" height="32" /> <code>Copper Wool Copper</code> / <code>– Copper –</code> / <code>– Copper –</code></p>
+<p>Craft it from 4 Copper Ingots and any Wool, and put it under the open sky. It shows what the weather will be in five minutes, so you know when to hang out your food. Use it to read what it says in words.</p>
+<table>
+<thead>
+<tr>
+<th>It shows</th>
+<th>In five minutes</th>
+<th>Comparator</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sun</td>
+<td>It's dry</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Cloud with rain</td>
+<td>It rains</td>
+<td>2</td>
+</tr>
+<tr>
+<td>Cloud with snow</td>
+<td>It snows</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Dark cloud with a bolt</td>
+<td>There's a thunderstorm</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Red sheep</td>
+<td>From the evening until the morning: it stays dry until the end of the next day</td>
+<td>5</td>
+</tr>
+<tr>
+<td>White sheep</td>
+<td>It can't see the sky, so it knows nothing</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>The red sheep glows softly, so you can see it in the dark. The Weathervane knows when the rain comes, but sleeping through a shower or using a command can still change the weather.</p>
 
 <p style="text-align: center;"><img src="https://raw.githubusercontent.com/ISenseHostility/shepherds-delight/HEAD/branding/headers/foods.gif" alt="Foods" width="800" /></p>
 
@@ -227,7 +274,7 @@
 <li><strong>Farmer's Delight:</strong> its Canvas makes a rack, its Pie Crust makes the pie, its Tomatoes dry in the sun, and its Cutting Board slices the pie.</li>
 <li><strong>Other mods' tomatoes:</strong> anything in the shared <code>#c:crops/tomato</code> tag (<code>#forge:crops/tomato</code> on Forge 1.20.1) can be dried.</li>
 <li><strong>Weather and season mods:</strong> the rack asks the game whether it rains, snows or is day at its spot. Mods that change those things change what your rack does.</li>
-<li><strong>Serene Seasons:</strong> the rack follows the seasons. When it snows on the plains in winter, berries freeze there, and in the dry season the sun shines in the jungle.</li>
+<li><strong>Serene Seasons:</strong> the rack follows the seasons, and so does the Weathervane. When it snows on the plains in winter, berries freeze there, and in the dry season the sun shines in the jungle.</li>
 <li><strong>JEI:</strong> shows every weather recipe, on every loader except Forge for 26.x, which JEI doesn't support.</li>
 </ul>
 
@@ -239,13 +286,14 @@
 
 <p><strong>Why isn't my food doing anything?</strong><br />The rack needs open sky right above it, and the weather has to match the food. Nothing dries at night, and nothing dries in the rain.</p>
 <p><strong>My rack won't take an item?</strong><br />It only takes things that some kind of weather does something to. If it's full, take something off first.</p>
+<p><strong>When will it rain?</strong><br />Put down a Weathervane. It shows the weather five minutes ahead.</p>
 <p><strong>Do I have to wait for a thunderstorm?</strong><br />For the lightning foods, yes. Put a Lightning Rod within four blocks of the rack, or throw a Trident with Channeling at a mob next to it. Any bolt counts.</p>
 <p><strong>Does it work while I'm away?</strong><br />Only while the chunk is loaded. Your food doesn't spoil in the meantime.</p>
 <p><strong>Can I put a roof over it?</strong><br />A glass one. Sunshine and lightning still get to your food, rain and snow don't.</p>
 <p><strong>Can I automate it?</strong><br />Yes, with Hoppers. One that points at the rack puts food on it, and only food that some kind of weather does something to. One below the rack takes off everything that's done, and leaves the rest until it is. It takes Dried Kelp too, before the rain can get to it. For Raindrop Cakes, put Dried Kelp on the rack yourself or with a Hopper: that stays until it's a cake.<br />A Comparator next to the rack gives a signal of 1 for every piece that's done, so 4 means that everything is.</p>
 <p><strong>Can I add it to an existing world?</strong><br />Yes. It adds no world generation, so nothing you already have changes.</p>
 <p><strong>Does it need to be on the server?</strong><br />Yes. In multiplayer, install it on the server and on every client.</p>
-<p><strong>Where does the name come from?</strong><br />From the old rhyme: <em>“Red sky at night, shepherd's delight.”</em> A red sunset means good weather is coming, so hang out your tomatoes.</p>
+<p><strong>Where does the name come from?</strong><br />From the old rhyme: <em>“Red sky at night, shepherd's delight.”</em> A red sunset means good weather is coming, so hang out your tomatoes. The Weathervane knows the rhyme too: its sheep turns red when tomorrow stays dry.</p>
 
 <p style="text-align: center;"><img src="https://raw.githubusercontent.com/ISenseHostility/shepherds-delight/HEAD/branding/headers/support.gif" alt="Support" width="800" /></p>
 

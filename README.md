@@ -34,6 +34,7 @@ There's no fuel, no menu and nothing to stir. All you need to know is **what the
 - **⏸️ Nothing spoils:** if the weather turns, your food waits. It carries on when the right weather comes back.
 - **⚡ Catch the lightning:** a Trident with Channeling or a Lightning Rod brings the thunder to your rack.
 - **✨ See what's going on:** food that's being weathered glitters, splashes or snows, and a chime tells you it's done.
+- **🐑 The Weathervane:** a block that shows the weather five minutes ahead. In the evening its sheep turns red if tomorrow stays dry, like in the old rhyme.
 - **🪣 Works with Hoppers:** a Hopper puts food on the rack and takes off what's done, and a Comparator tells you how many pieces are ready.
 - **🏆 Advancements:** one for each kind of weather, and one for the pie. They have a tab of their own.
 - **📖 JEI support:** look up any food in [JEI](https://www.curseforge.com/minecraft/mc-mods/jei) to see its ingredient, its weather and how long it takes.
@@ -57,6 +58,23 @@ There's no fuel, no menu and nothing to stir. All you need to know is **what the
 | <img src="branding/weather/rain.png" alt="" width="32" height="32"> **Rain** | Day and night | Not under glass, and not in deserts |
 | <img src="branding/weather/snow.png" alt="" width="32" height="32"> **Snow** | Day and night | It snows when it rains elsewhere: in cold biomes, or high up in the mountains |
 | <img src="branding/weather/lightning.png" alt="" width="32" height="32"> **Lightning** | When it strikes within **4 blocks** of the rack | Instant. Works through glass. A Lightning Rod next to the rack helps, a Trident with Channeling does it on command |
+
+### The Weathervane
+
+<img src="branding/items/weathervane.png" alt="" width="32" height="32"> `Copper Wool Copper` / `– Copper –` / `– Copper –`
+
+Craft it from 4 Copper Ingots and any Wool, and put it under the open sky. It shows what the weather will be in five minutes, so you know when to hang out your food. Use it to read what it says in words.
+
+| It shows | In five minutes | Comparator |
+| --- | --- | --- |
+| Sun | It's dry | 1 |
+| Cloud with rain | It rains | 2 |
+| Cloud with snow | It snows | 3 |
+| Dark cloud with a bolt | There's a thunderstorm | 4 |
+| Red sheep | From the evening until the morning: it stays dry until the end of the next day | 5 |
+| White sheep | It can't see the sky, so it knows nothing | 0 |
+
+The red sheep glows softly, so you can see it in the dark. The Weathervane knows when the rain comes, but sleeping through a shower or using a command can still change the weather.
 
 <a name="foods"></a>
 <img src="branding/headers/foods.gif" alt="Foods" width="100%">
@@ -119,7 +137,7 @@ Without Farmer's Delight, the pie gives two minutes of Absorption instead of Nou
 - **Farmer's Delight:** its Canvas makes a rack, its Pie Crust makes the pie, its Tomatoes dry in the sun, and its Cutting Board slices the pie.
 - **Other mods' tomatoes:** anything in the shared `#c:crops/tomato` tag (`#forge:crops/tomato` on Forge 1.20.1) can be dried.
 - **Weather and season mods:** the rack asks the game whether it rains, snows or is day at its spot. Mods that change those things change what your rack does.
-- **Serene Seasons:** the rack follows the seasons. When it snows on the plains in winter, berries freeze there, and in the dry season the sun shines in the jungle.
+- **Serene Seasons:** the rack follows the seasons, and so does the Weathervane. When it snows on the plains in winter, berries freeze there, and in the dry season the sun shines in the jungle.
 - **JEI:** shows every weather recipe, on every loader except Forge for 26.x, which JEI doesn't support.
 
 Found a mod that doesn't get along? Please [open an issue](https://github.com/ISenseHostility/shepherds-delight/issues).
@@ -168,6 +186,9 @@ The rack needs open sky right above it, and the weather has to match the food. N
 **My rack won't take an item?**
 It only takes things that some kind of weather does something to. If it's full, take something off first.
 
+**When will it rain?**
+Put down a [Weathervane](#the-weathervane). It shows the weather five minutes ahead.
+
 **Do I have to wait for a thunderstorm?**
 For the lightning foods, yes. Put a Lightning Rod within four blocks of the rack, or throw a Trident with Channeling at a mob next to it. Any bolt counts.
 
@@ -189,7 +210,7 @@ Yes. It adds no world generation, so nothing you already have changes.
 Yes. In multiplayer, install it on the server and on every client.
 
 **Where does the name come from?**
-From the old rhyme: *“Red sky at night, shepherd's delight.”* A red sunset means good weather is coming, so hang out your tomatoes.
+From the old rhyme: *“Red sky at night, shepherd's delight.”* A red sunset means good weather is coming, so hang out your tomatoes. The Weathervane knows the rhyme too: its sheep turns red when tomorrow stays dry.
 
 <a name="building-from-source"></a>
 <img src="branding/headers/building.gif" alt="Building from source" width="100%">
@@ -210,7 +231,7 @@ cd shepherds-delight && ./gradlew build -Pmc=26.4
 
 **Version-specific code:** where Minecraft changed something the mod uses, a project has `src/before_<version>` and `src/from_<version>` folders next to `src/main`, and the build adds the ones that match the target. The boundaries are listed in `buildSrc/src/main/groovy/multiloader-common.gradle`.
 
-**Tests:** the rack, every kind of weather, hoppers and the pie are covered by GameTests, Minecraft's built-in automated tests. The task starts a server for one loader, runs every test and stops:
+**Tests:** the rack, every kind of weather, hoppers, the pie and the weathervane are covered by GameTests, Minecraft's built-in automated tests. The task starts a server for one loader, runs every test and stops:
 
 ```bash
 ./gradlew :fabric:runGameTestServer -Pmc=26.4

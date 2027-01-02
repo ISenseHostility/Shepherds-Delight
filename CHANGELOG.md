@@ -1,5 +1,15 @@
 # Changelog
 
+## Release 5
+
+Version 26.4.5, 26.3.5, 26.2.5, 26.1.5, 21.1.5 and 20.1.5
+
+- 🐑 The Weathervane: a block that shows the weather five minutes ahead, so you know when to hang out your food. Craft it from 4 Copper Ingots and any Wool, and put it under the open sky.
+- 🌅 In the evening its sheep turns red if it stays dry until the end of the next day. Red sky at night, shepherd's delight!
+- 💬 Use the Weathervane to read what it says in words, or put a Comparator next to it: 1 is dry, 2 rain, 3 snow, 4 thunder and 5 a red sheep.
+- 📖 JEI has a page that explains it, on every loader JEI supports.
+- ⚠️ Update the server and the players together, because there is a new block.
+
 ## Release 4
 
 Version 26.4.4, 26.3.4, 26.2.4, 26.1.4, 21.1.4 and 20.1.4
