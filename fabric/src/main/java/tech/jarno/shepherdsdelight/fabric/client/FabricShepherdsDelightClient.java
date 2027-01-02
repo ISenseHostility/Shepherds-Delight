@@ -11,6 +11,7 @@ public final class FabricShepherdsDelightClient implements ClientModInitializer 
     @Override
     public void onInitializeClient() {
         BlockRenderLayerMap.INSTANCE.putBlock(ModContent.WEATHER_RACK.get(), RenderType.cutout()); // The mesh has holes in it.
+        BlockRenderLayerMap.INSTANCE.putBlock(ModContent.WEATHERVANE.get(), RenderType.cutout());
         BlockEntityRenderers.register(ModContent.WEATHER_RACK_ENTITY.get(), WeatherRackRenderer::new);
     }
 }

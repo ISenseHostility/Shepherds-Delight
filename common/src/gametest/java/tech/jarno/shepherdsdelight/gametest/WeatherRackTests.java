@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
@@ -19,6 +20,7 @@ import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.Container;
@@ -33,6 +35,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
@@ -43,12 +46,15 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.phys.Vec3;
+import tech.jarno.shepherdsdelight.Forecast;
 import tech.jarno.shepherdsdelight.ModContent;
 import tech.jarno.shepherdsdelight.ShepherdsDelight;
 import tech.jarno.shepherdsdelight.Weather;
 import tech.jarno.shepherdsdelight.block.FourSkiesPieBlock;
 import tech.jarno.shepherdsdelight.block.WeatherRackBlockEntity;
+import tech.jarno.shepherdsdelight.block.WeathervaneBlock;
 import tech.jarno.shepherdsdelight.recipe.WeatheringRecipe;
 
 /**
@@ -60,7 +66,7 @@ public final class WeatherRackTests {
 
     /** The weather is shared by the whole world, so the tests run in batches by the sky they need. */
     public enum Sky {
-        ANY, SUN, NIGHT, RAIN, SNOW, DESERT_RAIN, CHANGING, LIGHTNING;
+        ANY, SUN, NIGHT, RAIN, SNOW, DESERT_RAIN, CHANGING, LIGHTNING, FORECAST, RED_SKY;
 
         public String batch() {
             return "shepherdsdelight." + name().toLowerCase(Locale.ROOT);
@@ -98,7 +104,9 @@ public final class WeatherRackTests {
             new TestCase("the_pie_can_be_eaten_and_cut", Sky.ANY, 100, WeatherRackTests::thePieCanBeEatenAndCut),
             new TestCase("only_whole_pies_drop", Sky.ANY, 100, WeatherRackTests::onlyWholePiesDrop),
             new TestCase("crafting_recipes_work", Sky.ANY, 100, WeatherRackTests::craftingRecipesWork),
-            new TestCase("every_weather_has_its_advancement", Sky.ANY, 100, WeatherRackTests::everyWeatherHasItsAdvancement));
+            new TestCase("every_weather_has_its_advancement", Sky.ANY, 100, WeatherRackTests::everyWeatherHasItsAdvancement),
+            new TestCase("the_weathervane_shows_what_is_coming", Sky.FORECAST, 2000, WeatherRackTests::theWeathervaneShowsWhatIsComing),
+            new TestCase("the_weathervane_turns_red_before_a_dry_day", Sky.RED_SKY, 2000, WeatherRackTests::theWeathervaneTurnsRedBeforeADryDay));
 
     private static final BlockPos CENTER = new BlockPos(4, 1, 4);
 
@@ -485,6 +493,10 @@ public final class WeatherRackTests {
             assertCraftsPie(helper, BuiltInRegistries.ITEM.get(farmersDelight("pie_crust")));
             helper.assertTrue(helper.getLevel().getRecipeManager().byKey(ShepherdsDelight.id("cutting/four_skies_pie")).isPresent(), "The cutting board recipe should load");
         }
+        assertCrafts(helper, ModContent.WEATHERVANE_ITEM.get(), 3, 3,
+                Items.COPPER_INGOT, Items.RED_WOOL, Items.COPPER_INGOT,
+                Items.AIR, Items.COPPER_INGOT, Items.AIR,
+                Items.AIR, Items.COPPER_INGOT, Items.AIR);
         Item slice = ModContent.FOUR_SKIES_PIE_SLICE.get();
         assertCrafts(helper, ModContent.FOUR_SKIES_PIE_ITEM.get(), 2, 2, slice, slice, slice, slice);
         // Two sun foods and no lightning food isn't a Four Skies Pie.
@@ -519,6 +531,99 @@ public final class WeatherRackTests {
         return helper.getLevel().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel())
                 .map(recipe -> recipe.assemble(input, helper.getLevel().registryAccess()))
                 .orElse(ItemStack.EMPTY);
+    }
+
+    // --- Weathervane ---
+
+    private static void theWeathervaneShowsWhatIsComing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        helper.setBlock(CENTER.below(), Blocks.STONE);
+        helper.setBlock(CENTER, ModContent.WEATHERVANE.get());
+        List<Step> steps = List.of(
+                new Step("a long dry spell", Forecast.SUN, () -> setForecast(helper, Biomes.PLAINS, false, 50000, false, 50000)),
+                new Step("rain in four minutes", Forecast.RAIN, () -> setForecast(helper, Biomes.PLAINS, false, 4800, false, 50000)),
+                new Step("rain in six minutes", Forecast.SUN, () -> setForecast(helper, Biomes.PLAINS, false, 7200, false, 50000)),
+                new Step("snow in four minutes", Forecast.SNOW, () -> setForecast(helper, Biomes.SNOWY_PLAINS, false, 4800, false, 50000)),
+                new Step("rain that never reaches the desert", Forecast.SUN, () -> setForecast(helper, Biomes.DESERT, false, 4800, false, 4800)),
+                new Step("a thunderstorm in four minutes", Forecast.LIGHTNING, () -> setForecast(helper, Biomes.PLAINS, false, 4800, false, 4800)),
+                new Step("thunder without rain", Forecast.SUN, () -> setForecast(helper, Biomes.PLAINS, false, 50000, true, 50000)),
+                new Step("rain that goes on", Forecast.RAIN, () -> setForecast(helper, Biomes.PLAINS, true, 50000, false, 50000)),
+                new Step("rain that stops in four minutes", Forecast.SUN, () -> setForecast(helper, Biomes.PLAINS, true, 4800, false, 50000)),
+                new Step("a storm that calms down", Forecast.RAIN, () -> setForecast(helper, Biomes.PLAINS, true, 50000, true, 4800)),
+                new Step("a command that clears the sky for four minutes", Forecast.LIGHTNING, () -> run(helper, "weather clear 4800")),
+                new Step("a command that clears the sky for a long time", Forecast.SUN, () -> run(helper, "weather clear 50000")),
+                new Step("rain that the game rule holds back", Forecast.SUN, () -> {
+                    setForecast(helper, Biomes.PLAINS, false, 4800, false, 50000);
+                    level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, level.getServer());
+                }),
+                new Step("rain that the game rule keeps going", Forecast.RAIN, () -> setForecast(helper, Biomes.PLAINS, true, 4800, false, 50000)),
+                new Step("a roof", Forecast.NONE, () -> {
+                    level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(true, level.getServer());
+                    helper.setBlock(CENTER.above(2), Blocks.STONE);
+                }));
+        runSteps(helper, steps, () -> {
+            helper.setBlock(CENTER.below(), Blocks.AIR);
+            helper.assertBlockPresent(Blocks.AIR, CENTER);
+            helper.assertItemEntityPresent(ModContent.WEATHERVANE_ITEM.get(), CENTER, 2);
+            helper.succeed();
+        });
+    }
+
+    private static void theWeathervaneTurnsRedBeforeADryDay(GameTestHelper helper) {
+        BlockPos pos = CENTER.east();
+        helper.setBlock(CENTER, ModContent.WEATHERVANE.get());
+        helper.setBlock(pos.below(), Blocks.STONE);
+        helper.setBlock(pos, Blocks.COMPARATOR.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.WEST));
+        ComparatorBlockEntity comparator = (ComparatorBlockEntity) helper.getBlockEntity(pos);
+        List<Step> steps = List.of(
+                // The next day ends 23000 ticks after 13000, and 13000 ticks after 23000.
+                new Step("a dry day after the evening", Forecast.RED, () -> {
+                    run(helper, "time set 13000");
+                    setForecast(helper, Biomes.PLAINS, false, 24000, false, 50000);
+                }),
+                new Step("rain in the next afternoon", Forecast.SUN, () -> setForecast(helper, Biomes.PLAINS, false, 22000, false, 50000)),
+                new Step("rain tonight", Forecast.RAIN, () -> setForecast(helper, Biomes.PLAINS, false, 4800, false, 50000)),
+                new Step("rain that stops tonight", Forecast.SUN, () -> setForecast(helper, Biomes.PLAINS, true, 4800, false, 50000)),
+                new Step("a desert, where it never rains", Forecast.RED, () -> setForecast(helper, Biomes.DESERT, false, 4800, false, 4800)),
+                new Step("a dry day after the night", Forecast.RED, () -> {
+                    run(helper, "time set 23000");
+                    setForecast(helper, Biomes.PLAINS, false, 14000, false, 50000);
+                }),
+                new Step("the next morning", Forecast.SUN, () -> {
+                    run(helper, "time set 1000");
+                    setForecast(helper, Biomes.PLAINS, false, 50000, false, 50000);
+                }),
+                new Step("the next evening", Forecast.RED, () -> run(helper, "time set 36100")));
+        runSteps(helper, steps, () -> {
+            assertEqual(helper, comparator.getOutputSignal(), 5, "signal of a red weathervane");
+            assertEqual(helper, helper.getBlockState(CENTER).getLightEmission(), 7, "light of a red weathervane");
+            helper.succeed();
+        });
+    }
+
+    /** Something that changes the weather, and what the weathervane has to show a moment later. */
+    private record Step(String name, Forecast expected, Runnable change) {
+    }
+
+    /** After a second the weathervane has looked at the sky. Then this waits for it, because the game works out the light on another thread. */
+    private static void runSteps(GameTestHelper helper, List<Step> steps, Runnable end) {
+        GameTestSequence sequence = helper.startSequence();
+        for (Step step : steps) {
+            sequence.thenExecute(step.change()).thenIdle(28).thenWaitUntil(() -> assertEqual(helper, 
+                    helper.getBlockState(CENTER).getValue(WeathervaneBlock.FORECAST), step.expected(), "weathervane before " + step.name()));
+        }
+        sequence.thenExecute(end);
+    }
+
+    /** When the rain and the thunder start or stop. The weathervane doesn't care about what falls from the sky right now. */
+    private static void setForecast(GameTestHelper helper, ResourceKey<Biome> biome, boolean raining, int rainTime, boolean thundering, int thunderTime) {
+        fillBiome(helper, CENTER, biome);
+        ServerLevelData weather = helper.getLevel().getServer().getWorldData().overworldData();
+        weather.setClearWeatherTime(0);
+        weather.setRaining(raining);
+        weather.setRainTime(rainTime);
+        weather.setThundering(thundering);
+        weather.setThunderTime(thunderTime);
     }
 
     // --- Advancements ---
@@ -575,9 +680,7 @@ public final class WeatherRackTests {
     }
 
     private static WeatherRackBlockEntity rack(GameTestHelper helper, BlockPos pos, ResourceKey<Biome> biome, Item... food) {
-        BlockPos from = helper.absolutePos(pos).offset(-8, -4, -8);
-        BlockPos to = helper.absolutePos(pos).offset(8, 8, 8);
-        run(helper, "fillbiome " + from.toShortString().replace(",", "") + " " + to.toShortString().replace(",", "") + " " + biome.location());
+        fillBiome(helper, pos, biome);
         Block rackBlock = ModContent.WEATHER_RACK.get();
         helper.setBlock(pos, rackBlock);
         WeatherRackBlockEntity rack = (WeatherRackBlockEntity) helper.getBlockEntity(pos);
@@ -588,6 +691,12 @@ public final class WeatherRackTests {
         return rack;
     }
 
+    private static void fillBiome(GameTestHelper helper, BlockPos pos, ResourceKey<Biome> biome) {
+        BlockPos from = helper.absolutePos(pos).offset(-8, -4, -8);
+        BlockPos to = helper.absolutePos(pos).offset(8, 8, 8);
+        run(helper, "fillbiome " + from.toShortString().replace(",", "") + " " + to.toShortString().replace(",", "") + " " + biome.location());
+    }
+
     private static void assertSlots(GameTestHelper helper, WeatherRackBlockEntity rack, Item... expected) {
         for (int i = 0; i < expected.length; i++) {
             helper.assertTrue(rack.getItem(i).is(expected[i]), "Slot " + i + " should hold " + expected[i] + " but holds " + rack.getItem(i));
@@ -596,7 +705,7 @@ public final class WeatherRackTests {
 
     private static void setSky(GameTestHelper helper, Sky sky) {
         run(helper, "gamerule doDaylightCycle false");
-        run(helper, "gamerule doWeatherCycle false");
+        run(helper, "gamerule doWeatherCycle " + (sky == Sky.FORECAST || sky == Sky.RED_SKY));
         run(helper, "time set " + (sky == Sky.NIGHT || sky == Sky.LIGHTNING ? "midnight" : "noon"));
         setRaining(helper, sky == Sky.RAIN || sky == Sky.SNOW || sky == Sky.DESERT_RAIN);
     }

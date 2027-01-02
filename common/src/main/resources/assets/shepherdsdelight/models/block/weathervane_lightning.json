@@ -1,0 +1,6 @@
+{
+  "parent": "shepherdsdelight:block/template_weathervane",
+  "textures": {
+    "vane": "shepherdsdelight:block/weathervane_lightning"
+  }
+}
